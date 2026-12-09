@@ -320,3 +320,8 @@ button.kl-cal-day { cursor: pointer; }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand img { width: 26px; height: 26px; image-rendering: pixelated; flex: none; }
 .title { align-items: center; }  /* logo、標題、最新資料垂直置中 */
+/* 頁首時間區間：純文字，不用按鈕外框；選中的變黑加粗加底線 */
+.top .range { background: none; border: 0; padding: 0; gap: 14px; }
+.top .range button { padding: 2px 0; border-radius: 0; font-size: 14px; color: var(--ink-2); box-shadow: none; }
+.top .range button.on { background: none; box-shadow: none; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.top .range + .pages { margin-left: 10px; }
