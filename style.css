@@ -13,6 +13,7 @@
   --up: #006c10; --down: #c8312f;
   --pos: #257de0; --neg: #ec4647;
   --bar-muted: #cfd3d9;
+  --neutral: #9aa0a6;
   --ema: #6a4ce2; --cat: #e08a00; --cat-bg: #fff4e0;
   --fill-up: rgba(0, 138, 23, 0.13); --fill-down: rgba(236, 70, 71, 0.15);
 }
@@ -23,7 +24,7 @@
     --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
     --accent: #338ced;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
-    --up: #53c556; --down: #eb6263; --pos: #338ced; --neg: #eb6263; --bar-muted: #4a4e55;
+    --up: #53c556; --down: #eb6263; --pos: #338ced; --neg: #eb6263; --bar-muted: #4a4e55; --neutral: #7c828a;
     --ema: #9887ef; --cat: #f0a020; --cat-bg: #3a2a0a; --fill-up: rgba(10, 172, 35, 0.18); --fill-down: rgba(235, 98, 99, 0.2);
   }
 }
@@ -33,7 +34,7 @@
   --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
   --accent: #338ced;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
-  --up: #53c556; --down: #eb6263; --pos: #338ced; --neg: #eb6263; --bar-muted: #4a4e55;
+  --up: #53c556; --down: #eb6263; --pos: #338ced; --neg: #eb6263; --bar-muted: #4a4e55; --neutral: #7c828a;
     --ema: #9887ef; --cat: #f0a020; --cat-bg: #3a2a0a; --fill-up: rgba(10, 172, 35, 0.18); --fill-down: rgba(235, 98, 99, 0.2);
 }
 
@@ -156,3 +157,10 @@ tr:last-child td { border-bottom: 0; }
 .lg-toggle:has(input:not(:checked)) .sw { border-color: var(--off) !important; }
 .lg-toggle:has(input:not(:checked)) .sw.cat { background: var(--off); }
 .chk-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+
+/* 漲跌幅排行：股票／ETF 分類按鈕前的小標 */
+.seg-group { display: inline-flex; align-items: center; gap: 6px; }
+.seg-label { font-size: 12px; color: var(--ink-2); }
+.seg button[hidden] { display: none; }
+.sw.box { width: 10px; height: 10px; border: 0; border-radius: 2px; }
+.lg-toggle:has(input:not(:checked)) .sw.box { background: var(--off) !important; }

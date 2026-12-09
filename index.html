@@ -69,37 +69,21 @@
   </section>
 
   <section aria-labelledby="h-sec">
-    <h2 id="h-sec">類股漲跌幅</h2>
+    <h2 id="h-sec">類股與 ETF 漲跌幅</h2>
     <figure class="card">
       <figcaption>漲跌幅排行<span id="sec-note"></span></figcaption>
-      <div class="pa-controls">
-        <span class="seg" role="group" aria-label="分類" id="sec-level">
-          <button data-level="big" class="on">大類</button><button data-level="small">小類</button>
-        </span>
+      <div class="pa-controls" id="sec-levels">
+        <span class="seg-group"><span class="seg-label">股票</span>
+          <span class="seg" role="group" aria-label="股票分類"><button data-level="big" class="on">大類</button><button data-level="small">小類</button></span></span>
+        <span class="seg-group"><span class="seg-label">ETF</span>
+          <span class="seg" role="group" aria-label="ETF 分類"><button data-level="etf">主類</button><button data-level="etfAll">完整</button></span></span>
         <span class="seg" role="group" aria-label="期間" id="sec-period">
-          <button data-p="d" class="on">一日</button><button data-p="w">一週</button><button data-p="m">一個月</button>
+          <button data-p="d" class="on">一日</button><button data-p="w">一週</button><button data-p="m">一個月</button><button data-p="q" class="etf-only">三個月</button><button data-p="h" class="etf-only">六個月</button>
         </span>
       </div>
       <div class="sec-scroll"><div class="plot sec-plot" id="sec-plot"><canvas id="c-sec"></canvas></div></div>
+      <div class="chk-legend" id="sec-legend" hidden></div>
     </figure>
-  </section>
-
-  <section aria-labelledby="h-etf">
-    <h2 id="h-etf">類股 ETF</h2>
-    <div class="grid">
-      <figure class="card">
-        <figcaption>漲跌幅排行
-          <span class="seg" role="group" aria-label="期間" id="etf-period">
-            <button data-col="7" class="on">一天</button><button data-col="8">一週</button><button data-col="9">一個月</button><button data-col="10">三個月</button><button data-col="11">六個月</button>
-          </span>
-        </figcaption>
-        <div class="plot tall"><canvas id="c-etf"></canvas></div>
-      </figure>
-      <figure class="card">
-        <figcaption>距 4/1 以來高點</figcaption>
-        <div class="table-wrap"><table id="etf-table"></table></div>
-      </figure>
-    </div>
   </section>
 
   <section aria-labelledby="h-notes">

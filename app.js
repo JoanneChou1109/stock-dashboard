@@ -8,6 +8,7 @@ const SOURCES = {
   mr:     { sheet: 'Market Regime', range: 'A1:L', extra: '&headers=1', local: 'data/market_regime.csv' },
   cats:   { sheet: '備註紀錄',   range: 'A1:B',     extra: '&headers=1', local: 'data/catalysts.csv' },
   sectors:{ sheet: '漲跌幅 (%)', range: 'A1:AA100', extra: '&headers=1', local: 'data/sectors.csv' },
+  etfAll: { sheet: 'ETF_一日排序', range: 'A1:L', extra: '&headers=1', local: 'data/etf_full.csv' },
 };
 /* ====================================== */
 
@@ -65,7 +66,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
 const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
   '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD'];
-let STATS = [], FINVIZ = [], ETF = [], RANGE = 126, ETF_COL = 7;  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
+let STATS = [], FINVIZ = [], RANGE = 126;  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
 const charts = {};
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -432,8 +433,28 @@ function renderPA() {
 }
 
 /* ---------- 類股漲跌幅（漲跌幅 (%) 分頁） ---------- */
-let SEC = { big: [], small: [] }, SEC_LEVEL = 'big', SEC_P = 'd';
-const SEC_LABEL = { d: '一日', w: '一週', m: '一個月' };
+// 漲跌幅排行：股票（大類、小類）＋ ETF（主類＝ETF 分頁的 11 檔、完整＝ETF_一日排序 分頁）
+let SEC = { big: [], small: [], etf: [], etfAll: [] }, SEC_LEVEL = 'big', SEC_P = 'd';
+const SEC_LABEL = { d: '一日', w: '一週', m: '一個月', q: '三個月', h: '六個月' };
+const LEVEL_LABEL = { big: '大類', small: '小類', etf: 'ETF 主類', etfAll: 'ETF 完整' };
+const isEtf = lv => lv === 'etf' || lv === 'etfAll';
+// ETF 柱子顏色依利率屬性（固定對應，不隨排序改變）
+const GROUP_COLOR = { '降息受惠': '--s3', '升息受惠': '--neg', '防禦': '--s1', '中性／循環': '--neutral' };  // 綠、紅、藍、灰
+const GROUP = { 'Rate Cuts Beneficiary': '降息受惠', 'Rate Hikes Beneficiary': '升息受惠', 'Defensive': '防禦', 'Neutral / Cyclical': '中性／循環' };
+
+// ETF 分頁格式：A 大類、B 小類、C 代號、H 一天、I 一週、J 一個月、K 三個月、L 六個月
+// 同一代號出現兩次時，留有中文分類名稱（不是「ETF」）的那一列
+function parseEtfRows(rows) {
+  const map = new Map();
+  rows.slice(1).forEach(r => {
+    const t = (r[2] || '').trim().replace(/^[A-Z]+:/, ''); if (!t) return;  // 去掉交易所前綴，例如 BATS:NOBL → NOBL
+    const cat = (r[0] || '').trim();
+    if (map.has(t) && cat === 'ETF') return;
+    map.set(t, { name: t, cat: cat === 'ETF' ? '' : cat, group: GROUP[(r[1] || '').trim()] || (r[1] || '').trim(),
+      d: num(r[7]), w: num(r[8]), m: num(r[9]), q: num(r[10]), h: num(r[11]) });
+  });
+  return [...map.values()];
+}
 
 function parseSectors(rows) {
   const body = rows.slice(1);
@@ -456,7 +477,8 @@ const barValuePlugin = {
   id: 'barValues',
   afterDatasetsDraw(chart) {
     const { ctx } = chart, meta = chart.getDatasetMeta(0), data = chart.data.datasets[0].data;
-    ctx.save(); ctx.font = (chart.options.plugins.barValues?.flat ? '11px ' : '10px ') + Chart.defaults.font.family; ctx.fillStyle = css('--ink-2'); ctx.textBaseline = 'middle';
+    ctx.save(); const bv = chart.options.plugins.barValues || {};
+    ctx.font = (bv.size || (bv.flat ? 11 : 10)) + 'px ' + Chart.defaults.font.family; ctx.fillStyle = css('--ink-2'); ctx.textBaseline = 'middle';
     meta.data.forEach((bar, i) => {
       const v = data[i];
       if (chart.options.plugins.barValues?.flat) {  // 柱子夠寬時橫寫在柱頂／柱底
@@ -471,73 +493,71 @@ const barValuePlugin = {
   },
 };
 
-// 直立柱狀圖：類股名稱在下方直書（一個字一行），由漲到跌從左排到右
+// ETF 模式下的圖例：依利率屬性上色，點一下可以隱藏或顯示該類（會記住）
+function renderSecLegend(all) {
+  const box = document.getElementById('sec-legend');
+  box.hidden = !isEtf(SEC_LEVEL);
+  if (box.hidden) return;
+  const hid = HIDDEN['sec-etf'];
+  const groups = Object.keys(GROUP_COLOR).filter(g => all.some(s => s.group === g));
+  box.innerHTML = groups.map(g => {
+    const n = all.filter(s => s.group === g).length;
+    return `<label class="lg-item lg-toggle"><input type="checkbox" data-g="${esc(g)}" ${hid.has(g) ? '' : 'checked'}>` +
+      `<i class="sw box" style="background:${css(GROUP_COLOR[g])}"></i>${esc(g)}（${n}）</label>`;
+  }).join('');
+  box.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => {
+    inp.checked ? hid.delete(inp.dataset.g) : hid.add(inp.dataset.g);
+    saveHidden(); renderSectors();
+  }));
+}
+
+// 直立柱狀圖，由漲到跌從左排到右
+// 股票：名稱直書（一個字一行）；ETF 主類：代號橫寫；ETF 完整：代號轉 90 度
 function renderSectors() {
-  const list = SEC[SEC_LEVEL].filter(s => s[SEC_P] != null).sort((a, b) => b[SEC_P] - a[SEC_P]);
+  document.querySelectorAll('#sec-period .etf-only').forEach(b => b.hidden = !isEtf(SEC_LEVEL));
+  if (!isEtf(SEC_LEVEL) && (SEC_P === 'q' || SEC_P === 'h')) SEC_P = 'd';
+  document.querySelectorAll('#sec-period button').forEach(b => b.classList.toggle('on', b.dataset.p === SEC_P));
+  document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.classList.toggle('on', b.dataset.level === SEC_LEVEL));
+
+  const hidGroups = HIDDEN['sec-etf'] ||= new Set();
+  const all = SEC[SEC_LEVEL].filter(s => s[SEC_P] != null);
+  const list = all.filter(s => !isEtf(SEC_LEVEL) || !hidGroups.has(s.group)).sort((a, b) => b[SEC_P] - a[SEC_P]);
+  renderSecLegend(all);
+  const unit = isEtf(SEC_LEVEL) ? '檔' : '類';
   document.getElementById('sec-note').textContent =
-    `${SEC_LEVEL === 'big' ? '大類' : '小類'}・${SEC_LABEL[SEC_P]}漲跌幅，共 ${list.length} 類，由漲到跌排列`;
+    `${LEVEL_LABEL[SEC_LEVEL]}・${SEC_LABEL[SEC_P]}漲跌幅，共 ${list.length} ${unit}，由漲到跌排列`;
   const plot = document.getElementById('sec-plot');
-  plot.style.minWidth = (list.length * 13 + 20) + 'px';  // 每類至少 13px，手機上可左右滑動
+  // ETF 主類在手機上太窄，代號和數值改成直的
+  const mode = SEC_LEVEL === 'etfAll' || (SEC_LEVEL === 'etf' && plot.parentElement.clientWidth < 520) ? 'rot'
+    : SEC_LEVEL === 'etf' ? 'flat' : 'stack';
+  const per = mode === 'flat' ? 0 : mode === 'rot' ? 8 : 13;  // 每項至少幾 px；太窄時可左右滑動
+  plot.style.minWidth = per && SEC_LEVEL === 'etfAll' || mode === 'stack' ? (list.length * per + 20) + 'px' : '';
   const longest = Math.max(...list.map(s => [...s.name].length), 2);
-  plot.style.height = (300 + longest * 14) + 'px';
-  if (!list.length) return;
+  plot.style.height = mode === 'flat' ? '360px' : mode === 'rot' ? (300 + longest * 7) + 'px' : (300 + longest * 14) + 'px';
+  if (!list.length) { if (charts['c-sec']) { charts['c-sec'].destroy(); delete charts['c-sec']; } return; }
   const pos = css('--pos'), neg = css('--neg');
   const o = baseOptions({ suffix: '%', zero: true });
   o.interaction = { mode: 'nearest', axis: 'x', intersect: false };
-  o.scales.y.grace = '18%';
+  o.scales.y.grace = mode === 'flat' ? '15%' : '18%';
   o.scales.y.ticks.callback = v => fmt(v, 0) + '%';
   o.scales.x = {
     grid: { display: false }, border: { color: css('--axis') },
-    ticks: { color: css('--ink'), autoSkip: false, maxRotation: 0, minRotation: 0, font: { size: 11, lineHeight: 1.05 } },
+    ticks: { color: css('--ink'), autoSkip: false,
+      maxRotation: mode === 'rot' ? 90 : 0, minRotation: mode === 'rot' ? 90 : 0,
+      font: mode === 'flat' ? { size: 12, weight: '600' } : mode === 'rot' ? { size: 9 } : { size: 11, lineHeight: 1.05 } },
   };
-  o.plugins.tooltip.callbacks = { title: c => list[c[0].dataIndex].name, label: c => ` ${SEC_LABEL[SEC_P]}：${sign(c.raw, 2, '%')}` };
+  o.plugins.barValues = { flat: mode === 'flat', size: mode === 'rot' ? 8 : null };
+  o.plugins.tooltip.callbacks = {
+    title: c => { const it = list[c[0].dataIndex]; return isEtf(SEC_LEVEL) ? [it.name, it.cat, it.group].filter(Boolean).join(' · ') : it.name; },
+    label: c => ` ${SEC_LABEL[SEC_P]}：${sign(c.raw, 2, '%')}`,
+  };
   draw('c-sec', {
     type: 'bar',
-    data: { labels: list.map(s => [...s.name]), datasets: [{ data: list.map(s => s[SEC_P]),
-      backgroundColor: list.map(s => s[SEC_P] >= 0 ? pos : neg), borderRadius: 3, borderSkipped: false,
-      maxBarThickness: 22, categoryPercentage: 0.82, barPercentage: 0.9 }] },
+    data: { labels: list.map(s => mode === 'stack' ? [...s.name] : s.name), datasets: [{ data: list.map(s => s[SEC_P]),
+      backgroundColor: list.map(s => isEtf(SEC_LEVEL) ? css(GROUP_COLOR[s.group] || '--bar-muted') : s[SEC_P] >= 0 ? pos : neg), borderRadius: mode === 'flat' ? 4 : 3, borderSkipped: false,
+      maxBarThickness: mode === 'flat' ? 36 : 22, categoryPercentage: mode === 'rot' ? 0.86 : 0.82, barPercentage: 0.9 }] },
     options: o, plugins: [barValuePlugin],
   });
-}
-
-const GROUP = { 'Rate Cuts Beneficiary': '降息受惠', 'Rate Hikes Beneficiary': '升息受惠', 'Defensive': '防禦' };
-
-function renderEtf() {
-  if (!ETF.length) return;
-  const rows = ETF.filter(r => num(r[ETF_COL]) != null).sort((a, b) => num(b[ETF_COL]) - num(a[ETF_COL]));
-  const pos = css('--pos'), neg = css('--neg');
-  const o = baseOptions({ suffix: '%', zero: true });
-  o.interaction = { mode: 'nearest', axis: 'x', intersect: false };
-  o.scales.y.grace = '15%';
-  o.scales.y.ticks.callback = v => fmt(v, 0) + '%';
-  o.scales.x = { grid: { display: false }, border: { color: css('--axis') },
-    ticks: { color: css('--ink'), autoSkip: false, maxRotation: 0, font: { size: 12, weight: '600' } } };
-  o.plugins.barValues = { flat: true };
-  o.plugins.tooltip.callbacks = {
-    title: c => `${rows[c[0].dataIndex][2]} · ${GROUP[rows[c[0].dataIndex][1]] || rows[c[0].dataIndex][1]}`,
-    label: c => ` ${sign(c.raw, 2, '%')}`,
-  };
-  draw('c-etf', {
-    type: 'bar',
-    data: {
-      labels: rows.map(r => r[2]),
-      datasets: [{ data: rows.map(r => num(r[ETF_COL])), backgroundColor: rows.map(r => num(r[ETF_COL]) >= 0 ? pos : neg),
-        borderRadius: 4, borderSkipped: false, maxBarThickness: 36, categoryPercentage: 0.8, barPercentage: 0.9 }],
-    },
-    options: o, plugins: [barValuePlugin],
-  });
-}
-
-function renderEtfTable() {
-  const rows = ETF.map(r => {
-    const p = num(r[3]), hi = num(r[4]);
-    return { t: r[2], g: GROUP[r[1]] || r[1], p, hi, date: r[5], days: num(r[6]), off: p && hi ? (p / hi - 1) * 100 : null };
-  }).filter(r => r.t).sort((a, b) => (b.off ?? -999) - (a.off ?? -999));
-  document.getElementById('etf-table').innerHTML =
-    `<thead><tr><th>代號</th><th>分類</th><th>現價</th><th>高點</th><th>距高點</th><th>高點日期</th><th>距今天數</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td><b>${esc(r.t)}</b></td><td class="tag">${esc(r.g)}</td><td>${fmt(r.p)}</td><td>${fmt(r.hi)}</td>
-      <td>${r.off == null ? '—' : sign(r.off, 1, '%')}</td><td>${esc(r.date || '—')}</td><td>${r.days ?? '—'}</td></tr>`).join('') +
-    '</tbody>';
 }
 
 function renderNotes(rows) {
@@ -553,7 +573,7 @@ function renderNotes(rows) {
   }).join('')}</ul>${date ? `<p class="date">${esc(date)}</p>` : ''}`;
 }
 
-function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSectors(); renderEtf(); }
+function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSectors(); }
 
 /* ---------- 啟動 ---------- */
 (async function init() {
@@ -569,8 +589,10 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     box.addEventListener('change', () => { box.checked ? paHid.delete(id) : paHid.add(id); saveHidden(); renderPA(); });
   });
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  const [s, f, e, n, m, c, sec] = await Promise.all(['stats', 'finviz', 'etf', 'notes', 'mr', 'cats', 'sectors'].map(load));
+  const [s, f, e, n, m, c, sec, ea] = await Promise.all(['stats', 'finviz', 'etf', 'notes', 'mr', 'cats', 'sectors', 'etfAll'].map(load));
   parseSectors(sec.rows);
+  SEC.etf = parseEtfRows(e.rows);
+  SEC.etfAll = parseEtfRows(ea.rows);
 
   MR = m.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null && num(r[3]) != null)
     .map(r => {
@@ -587,16 +609,15 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
   const at = STAT_COLS.map(name => sh.indexOf(name.toUpperCase()));
   STATS = s.rows.filter(r => DATE_RE.test(r[0])).map(r => [r[0], ...at.slice(1).map(j => j < 0 ? '' : r[j])]);
   FINVIZ = f.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null);
-  ETF = e.rows.slice(1).filter(r => r[2]);
 
   const status = document.getElementById('status');
   const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
-  const allLive = [s, f, e, n, m, c, sec].every(x => x.live);
+  const allLive = [s, f, e, n, m, c, sec, ea].every(x => x.live);
   status.innerHTML = latest
     ? `最新資料 ${latest}` + (allLive ? '' : ' · <span class="warn">無法連到 Google 試算表，顯示的是備份資料</span>')
     : '<span class="warn">讀不到資料</span>';
 
-  renderAll(); renderEtfTable(); renderNotes(n.rows);
+  renderAll(); renderNotes(n.rows);
 
   document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
@@ -604,15 +625,8 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     try { localStorage.setItem('stock-dashboard:range', RANGE); } catch {}
     renderPA(); renderTimeCharts();
   }));
-  document.querySelectorAll('#etf-period button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('#etf-period button').forEach(x => x.classList.toggle('on', x === b));
-    ETF_COL = +b.dataset.col; renderEtf();
-  }));
-  [['#sec-level', 'level'], ['#sec-period', 'p']].forEach(([sel, key]) =>
-    document.querySelectorAll(sel + ' button').forEach(b => b.addEventListener('click', () => {
-      document.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b));
-      if (key === 'level') SEC_LEVEL = b.dataset.level; else SEC_P = b.dataset.p;
-      renderSectors();
-    })));
+  // 分類（股票／ETF 共用一個選擇）與期間；按鈕的亮起狀態由 renderSectors 統一處理
+  document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.addEventListener('click', () => { SEC_LEVEL = b.dataset.level; renderSectors(); }));
+  document.querySelectorAll('#sec-period [data-p]').forEach(b => b.addEventListener('click', () => { SEC_P = b.dataset.p; renderSectors(); }));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
 })();
