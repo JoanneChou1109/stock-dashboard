@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>K 線圖 · 美股日誌</title>
-<link rel="stylesheet" href="style.css?v=20261209zn">
+<link rel="stylesheet" href="style.css?v=20261209zo">
 </head>
 <body>
 <header class="top">
@@ -33,6 +33,8 @@
     <div class="kl-hint">點圖表放一條水平線 · Esc 取消</div>
     <div class="kl-load" id="load">載入圖表中…</div>
     <div id="chart"></div>
+    <div class="kl-strip" id="evStrip" aria-label="備註"></div>
+    <div class="kl-evtip" id="evTip" hidden></div>
     <div class="kl-vline" id="vline" hidden></div>
     <button class="kl-logq" id="logQ" aria-pressed="false" title="切換對數刻度">log</button>
   </div>
@@ -71,6 +73,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="kline.js?v=20261209zn"></script>
+<script src="kline.js?v=20261209zo"></script>
 </body>
 </html>

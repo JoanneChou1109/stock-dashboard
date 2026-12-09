@@ -304,3 +304,10 @@ button.kl-cal-day { cursor: pointer; }
 .kl-cal-day.has:hover { background: var(--surface); border-color: var(--border); }
 .kl-cal-day.on, .kl-cal-day.on:hover { background: rgba(240,160,32,.14); border-color: #f0a020; font-weight: 700; }
 .kl-lg-ev { margin-left: 10px; padding: 0 6px; border-radius: 4px; background: #555; color: #fff; font-weight: 600; }
+/* 備註：橫軸日期下方一排實心灰點 */
+#evStrip { height: 18px; border-top: 0; }
+.kl-ev { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: #555; cursor: pointer; }
+.kl-ev.on, .kl-ev:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px #555; }
+.kl-ev[hidden] { display: none; }
+.kl-evtip { position: absolute; bottom: 22px; z-index: 6; padding: 4px 10px; border-radius: 6px; background: #555; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.kl-evtip[hidden] { display: none; }

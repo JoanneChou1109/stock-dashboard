@@ -174,9 +174,6 @@ function makeMain() {
   const last = BARS[N - 1].time;
   const future = markDates().filter(d => d > last).map(time => ({ time }));
   main.setData((S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b)).concat(future));
-  // 試算表「備註紀錄」：在 K 線上方標一個小箭頭
-  main.setMarkers([...EVENTS].filter(([d]) => idx.has(d)).sort(([a], [b]) => a < b ? -1 : 1)
-    .map(([d, t]) => ({ time: d, position: 'aboveBar', shape: 'arrowDown', color: '#555555', size: 0.8 })));  // 只標箭頭；文字在游標移到那天時顯示在左上
   colors();
 }
 makeMain(); drawEmas();
@@ -341,7 +338,45 @@ $('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : {
 ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeVline));
 new ResizeObserver(() => requestAnimationFrame(placeVline)).observe($('chart'));
 
+// 試算表「備註紀錄」：橫軸日期下方一排灰點；游標移過去顯示備註（手機點一下）
+function evUI() {
+  const st = $('evStrip'); st.innerHTML = '';
+  [...EVENTS].filter(([d]) => idx.has(d)).forEach(([d, t]) => {
+    const b = document.createElement('button'); b.className = 'kl-ev'; b.dataset.d = d;
+    b.setAttribute('aria-label', `${d} 備註：${t}`); st.append(b);
+  });
+  placeEv();
+}
+function placeEv() {
+  $('evStrip').querySelectorAll('.kl-ev').forEach(b => {
+    const x = ts.timeToCoordinate(b.dataset.d); b.hidden = x == null; if (x != null) b.style.left = x + 'px';
+  });
+}
+let evOn = null;
+function showEv(b) {
+  if (evOn === b) return; hideEv(); evOn = b; b.classList.add('on');
+  const d = b.dataset.d, tip = $('evTip'), x = parseFloat(b.style.left);
+  tip.textContent = `${d}　${EVENTS.get(d)}`; tip.hidden = false;
+  const w = $('kwrap').clientWidth;
+  tip.style.left = Math.max(4, Math.min(w - tip.offsetWidth - 4, x - tip.offsetWidth / 2)) + 'px';
+  legend(idx.get(d));
+}
+function hideEv() { if (!evOn) return; evOn.classList.remove('on'); evOn = null; $('evTip').hidden = true; if (hover == null) legend(N - 1); }
+function nearEv(clientX) {
+  const r = $('evStrip').getBoundingClientRect(); let best = null, bd = 9;
+  $('evStrip').querySelectorAll('.kl-ev:not([hidden])').forEach(b => { const dd = Math.abs(parseFloat(b.style.left) - (clientX - r.left)); if (dd < bd) { bd = dd; best = b; } });
+  return best;
+}
+$('evStrip').addEventListener('mousemove', e => { const b = nearEv(e.clientX); b ? showEv(b) : hideEv(); });
+$('evStrip').addEventListener('mouseleave', hideEv);
+$('evStrip').addEventListener('click', e => { const b = nearEv(e.clientX); b ? showEv(b) : hideEv(); });
+$('evStrip').addEventListener('focusin', e => { if (e.target.classList.contains('kl-ev')) showEv(e.target); });
+$('evStrip').addEventListener('focusout', hideEv);
+ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeEv));
+new ResizeObserver(() => requestAnimationFrame(placeEv)).observe($('chart'));
+
 function notesUI() {  // 心得和備註都顯示在月曆上
+  evUI();
   if (!SEL || !hasMark(SEL)) {  // 第一次（或選的那天已被刪掉）：選最近有心得的那天，月曆翻到那個月
     SEL = latestNote();
     if (SEL) CAL = { y: +SEL.slice(0, 4), m: +SEL.slice(5, 7) - 1 };
