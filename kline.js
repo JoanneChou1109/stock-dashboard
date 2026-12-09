@@ -371,7 +371,11 @@ $('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };
 function go(s) {
   FIX = null;
   if (!RAW[s] || s === SYM) return;
-  loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126); notesUI();
+  // 換代號時保留目前看的時間區間（各檔最後一天相同，所以從最右邊往回算的位置一樣）
+  const r = N ? ts.getVisibleLogicalRange() : null, n0 = N;
+  loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1);
+  if (r) ts.setVisibleLogicalRange({ from: r.from - n0 + N, to: r.to - n0 + N }); else setRange(126);
+  notesUI();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
 $('tabs').addEventListener('keydown', e => {
