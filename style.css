@@ -181,7 +181,7 @@ tr:last-child td { border-bottom: 0; }
 .kl-chg { font-size: 14px; }
 .kl-chg.up { color: var(--up); } .kl-chg.down { color: var(--down); }
 .kl-chart { position: relative; padding: 0; overflow: hidden; }
-#chart { height: clamp(570px, 93vh, 960px); }
+#chart { height: clamp(456px, 74.4vh, 768px); }
 .kl { padding-bottom: 28px; }
 .kl-legend { position: absolute; left: 12px; top: 8px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: calc(100% - 90px); }
 .kl-legend b { color: var(--ink); font-weight: 500; }
@@ -225,3 +225,11 @@ tr:last-child td { border-bottom: 0; }
 .kl-dlg .kl-ctl { margin: 0; padding: 12px 14px 16px; grid-template-columns: minmax(0, 1fr); }
 .kl-dlg .kl-emas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 600px) { .kl-dlg .kl-emas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 心得：圖下方的細帶與提示框 */
+.kl-strip { position: relative; height: 16px; border-top: 1px solid var(--grid); cursor: default; }
+.kl-dot { position: absolute; top: 50%; width: var(--dot, 6px); height: var(--dot, 6px); padding: 0; border: 0; border-radius: 50%; background: #f0a020; transform: translate(-50%, -50%); pointer-events: none; }
+.kl-dot.on, .kl-dot:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px #f0a020; }
+.kl-tip { position: absolute; bottom: 22px; z-index: 6; max-width: min(360px, calc(100% - 16px)); padding: 10px 12px; border-radius: 10px; background: #2b2b2b; color: #efefef; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.45); font-size: 13px; line-height: 1.55; pointer-events: none; }
+.kl-tip b { display: block; font: 600 12px ui-monospace, monospace; color: #f0a020; margin-bottom: 4px; }
+.kl-tip p { margin: 0; }
+.kl-tip[hidden] { display: none; }

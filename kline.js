@@ -10,6 +10,35 @@ let RAW;
 try { RAW = await (await fetch('data/kline.json?v=' + Date.now())).json(); }
 catch (e) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
 $('status').textContent = `最新資料 ${RAW._updated}`;
+
+// 心得：讀試算表「心得」分頁（A 開盤日期，其他欄標題是代號），讀不到就不顯示
+const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const NOTES = {};  // NOTES.QQQ = Map(日期 → 心得)
+try {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('心得')}&range=A1:Z&headers=1`;
+  const rows = parseCSV(await (await fetch(url)).text());
+  const head = (rows[0] || []).map(h => h.trim().toUpperCase());
+  rows.slice(1).forEach(r => {
+    const d = (r[0] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    head.forEach((h, j) => {
+      const t = (r[j] || '').trim(); if (j === 0 || !h || !t) return;
+      (NOTES[h] ||= new Map()).set(d, t);
+    });
+  });
+} catch (e) { /* 試算表讀不到就略過心得 */ }
 const SYMS = ['QQQ', 'SPY', 'IWM'];
 
 let SYM, BARS = [], N = 0, CLOSES = [], OFF = 0, idx = new Map();
@@ -114,7 +143,10 @@ function makeMain() {
   main = S.style === 'candle' ? chart.addCandlestickSeries({ priceLineVisible: true })
     : S.style === 'line' ? chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: true, crosshairMarkerRadius: 3 })
     : chart.addCustomSeries(ohlcView(), { priceLineVisible: true, lastValueVisible: true });
-  main.setData(S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b));
+  // 心得日期若比最新資料還新（例如今天還沒收盤），先放空白位置，點才有地方顯示
+  const last = BARS[N - 1].time;
+  const future = [...(NOTES[SYM]?.keys() || [])].filter(d => d > last).sort().map(time => ({ time }));
+  main.setData((S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b)).concat(future));
   colors();
 }
 makeMain(); drawEmas();
@@ -178,6 +210,58 @@ chart.subscribeClick(p => {
 });
 $('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
 
+// 心得：圖下方一條細帶，有心得的日子放一個小點；游標移到帶子上會顯示最近那天的心得（手機點一下）
+const tip = $('tip'), strip = $('notes');
+let tipDot = null;
+function showTip(dot) {
+  if (tipDot === dot && !tip.hidden) return;
+  strip.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  dot.classList.add('on'); tipDot = dot;
+  tip.innerHTML = ''; const h = document.createElement('b'); h.textContent = dot.dataset.d;
+  const p = document.createElement('p'); p.textContent = NOTES[SYM].get(dot.dataset.d);
+  tip.append(h, p); tip.hidden = false;
+  const W = wrap.clientWidth, w = tip.offsetWidth, x = parseFloat(dot.style.left);
+  tip.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + 'px';
+}
+const hideTip = () => { tip.hidden = true; tipDot = null; strip.querySelectorAll('.on').forEach(x => x.classList.remove('on')); };
+function notesUI() {
+  strip.innerHTML = ''; hideTip();
+  const m = NOTES[SYM]; if (!m) return;
+  [...m.keys()].sort().forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'kl-dot'; b.dataset.d = d; b.setAttribute('aria-label', `${d} 心得`);
+    b.onfocus = () => showTip(b); b.onblur = hideTip;
+    strip.append(b);
+  });
+  placeNotes();
+}
+function placeNotes() {
+  const maxX = wrap.clientWidth - chart.priceScale('right').width();
+  const sp = ts.options().barSpacing, size = Math.max(3, Math.min(6, sp * 0.75));  // 點的大小跟著 K 棒間距
+  strip.style.setProperty('--dot', size + 'px');
+  strip.querySelectorAll('.kl-dot').forEach(b => {
+    const x = ts.timeToCoordinate(b.dataset.d), ok = x != null && x >= 0 && x <= maxX;
+    b.hidden = !ok; if (ok) b.style.left = x + 'px';
+  });
+  if (!tip.hidden) hideTip();
+}
+// 找游標附近最近的一個點（不用剛好點中，小點也好操作）
+function nearest(clientX) {
+  const x = clientX - strip.getBoundingClientRect().left, reach = Math.max(8, ts.options().barSpacing);
+  let best = null, dist = Infinity;
+  strip.querySelectorAll('.kl-dot:not([hidden])').forEach(b => {
+    const d = Math.abs(parseFloat(b.style.left) - x); if (d < dist) { dist = d; best = b; }
+  });
+  return dist <= reach ? best : null;
+}
+strip.addEventListener('mousemove', e => { const b = nearest(e.clientX); b ? showTip(b) : hideTip(); });
+strip.addEventListener('mouseleave', hideTip);
+strip.addEventListener('click', e => { const b = nearest(e.clientX); b && b !== tipDot ? showTip(b) : hideTip(); });
+document.addEventListener('click', e => { if (!strip.contains(e.target)) hideTip(); });
+ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeNotes));
+new ResizeObserver(() => requestAnimationFrame(placeNotes)).observe(wrap);
+notesUI();
+
 // 樣式、顏色、對數、成交量
 const segUI = () => document.querySelectorAll('#styleSel button').forEach(b => b.classList.toggle('on', b.dataset.s === S.style));
 segUI();
@@ -206,7 +290,7 @@ $('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };
 // 切換標的
 function go(s) {
   if (!RAW[s] || s === SYM) return;
-  loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126);
+  loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126); notesUI();
   history.replaceState(null, '', '#' + s.toLowerCase());
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
@@ -218,6 +302,6 @@ $('tabs').addEventListener('keydown', e => {
 $('reset').onclick = () => {
   const lines = S.linesBy; S = DEF(); S.linesBy = lines; S.tab = SYM;
   segUI(); makeMain(); emaUI(); drawEmas(); linesUI(); $('upC').value = S.up; $('dnC').value = S.dn;
-  volUI(); logUI(); legend(N - 1); setRange(126); save();
+  volUI(); logUI(); legend(N - 1); setRange(126); save(); placeNotes();
 };
 })();
