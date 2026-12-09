@@ -103,8 +103,7 @@ function header() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === SYM)));
 }
 
-let start = (location.hash.slice(1) || '').toUpperCase();
-if (!RAW[start]) start = RAW[S.tab] ? S.tab : 'QQQ';
+let start = 'QQQ';  // 每次打開都先顯示 QQQ
 loadData(start); header();
 
 if (!window.LightweightCharts) { $('load').textContent = '圖表程式庫載入失敗，請重新整理。'; return; }
@@ -340,7 +339,6 @@ $('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };
 function go(s) {
   if (!RAW[s] || s === SYM) return;
   loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126); notesUI();
-  history.replaceState(null, '', '#' + s.toLowerCase());
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
 $('tabs').addEventListener('keydown', e => {
