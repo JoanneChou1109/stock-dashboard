@@ -248,13 +248,16 @@ const today = new Date();
 let CAL = { y: today.getFullYear(), m: today.getMonth() };  // 從這個月開始
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const TODAY = ymd(today.getFullYear(), today.getMonth(), today.getDate());
+// 這一天所有代號的心得（不管目前看哪一檔），QQQ、SPY、IWM 排前面
+const notesOn = ds => Object.keys(NOTES).sort((a, b) => ((SYMS.indexOf(a) + 1) || 99) - ((SYMS.indexOf(b) + 1) || 99))
+  .filter(k => NOTES[k].has(ds)).map(k => [k, NOTES[k].get(ds)]);
 function calUI() {
   const { y, m } = CAL, first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
   $('calTitle').textContent = `${y} 年 ${m + 1} 月`;
   let h = '日一二三四五六'.split('').map((w, i) => `<span class="kl-cal-wd${i % 6 ? '' : ' we'}">${w}</span>`).join('');
   for (let i = 0; i < first; i++) h += '<span></span>';
   for (let d = 1; d <= days; d++) {
-    const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = NOTES[SYM]?.has(ds), ev = EVENTS.has(ds);
+    const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = notesOn(ds).length > 0, ev = EVENTS.has(ds);
     const cls = ['kl-cal-day', (note || ev) && 'has', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
     h += note || ev
       ? `<button class="${cls}" data-d="${ds}" aria-label="${ds}${note ? ' 心得' : ''}${ev ? ' 備註' : ''}">${d}<span class="dots">${note ? '<i class="n"></i>' : ''}${ev ? '<i class="e"></i>' : ''}</span></button>`
@@ -280,7 +283,10 @@ function showCal(btn) {
   pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds;
   pop.append(b);
   if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
-  if (NOTES[SYM]?.has(ds)) { const p = document.createElement('p'); p.textContent = NOTES[SYM].get(ds); pop.append(p); } pop.classList.add('show');
+  notesOn(ds).forEach(([k, t]) => {  // 每一檔的心得都列出來，前面標代號
+    const p = document.createElement('p'), tag = document.createElement('span');
+    tag.className = 'sym'; tag.textContent = k; p.append(tag, t); pop.append(p);
+  }); pop.classList.add('show');
   $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
   markDay(ds);
 }
