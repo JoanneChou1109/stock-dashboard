@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>K 線圖 · 美股日誌</title>
-<link rel="stylesheet" href="style.css?v=20261209z">
+<link rel="stylesheet" href="style.css?v=20261209za">
 </head>
 <body>
 <header class="top">
@@ -21,7 +21,10 @@
   <div class="kl-head">
     <div class="kl-tabs" id="tabs" role="tablist" aria-label="標的"><button role="tab" data-t="QQQ">QQQ</button><button role="tab" data-t="SPY">SPY</button><button role="tab" data-t="IWM">IWM</button></div>
     <div><span class="kl-px num" id="last">—</span> <span class="kl-chg num" id="chg"></span></div>
-    <button class="kl-btn kl-toggle" id="ctlBtn" aria-haspopup="dialog">均線與工具</button>
+    <div class="kl-actions">
+      <span class="seg" id="styleSel" role="group" aria-label="圖表樣式"><button data-s="bar">美國線</button><button data-s="candle">K 線</button><button data-s="line">線</button></span>
+      <button class="kl-btn kl-toggle" id="ctlBtn" aria-haspopup="dialog">均線與工具</button>
+    </div>
   </div>
 
   <div class="kl-chart card" id="kwrap">
@@ -55,7 +58,6 @@
     <div class="card">
       <h2 class="kl-h">工具</h2>
       <div class="kl-row">
-        <span class="seg" id="styleSel" role="group" aria-label="圖表樣式"><button data-s="bar">美國線</button><button data-s="candle">K 線</button><button data-s="line">線</button></span>
         <button class="kl-btn" id="drawBtn" aria-pressed="false">＋ 畫水平線</button>
         <label class="kl-btn kl-clr">漲 <input type="color" id="upC" aria-label="上漲顏色"></label>
         <label class="kl-btn kl-clr">跌 <input type="color" id="dnC" aria-label="下跌顏色"></label>
@@ -69,6 +71,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="kline.js?v=20261209z"></script>
+<script src="kline.js?v=20261209za"></script>
 </body>
 </html>
