@@ -177,12 +177,11 @@ tr:last-child td { border-bottom: 0; }
 .kl-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
 .kl-tabs button { border: 0; background: none; padding: 2px 12px 6px; font: 700 24px/1.1 inherit; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .kl-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.kl-nm { font-size: 13px; color: var(--ink-2); align-self: center; }
 .kl-px { font-size: 22px; font-weight: 600; }
 .kl-chg { font-size: 14px; }
 .kl-chg.up { color: var(--up); } .kl-chg.down { color: var(--down); }
 .kl-chart { position: relative; padding: 0; overflow: hidden; }
-#chart { height: clamp(380px, 62vh, 640px); }
+#chart { height: clamp(570px, 93vh, 960px); }
 .kl { padding-bottom: 28px; }
 .kl-legend { position: absolute; left: 12px; top: 8px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: calc(100% - 90px); }
 .kl-legend b { color: var(--ink); font-weight: 500; }

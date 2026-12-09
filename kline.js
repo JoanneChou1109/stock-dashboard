@@ -47,7 +47,6 @@ function header() {
   $('last').textContent = f2(L.close);
   $('chg').textContent = `${d >= 0 ? '+' : ''}${d.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)  ${L.time}`;
   $('chg').className = 'kl-chg num ' + (d >= 0 ? 'up' : 'down');
-  $('nm').textContent = RAW[SYM].name + ' · 日線';
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === SYM)));
 }
 
