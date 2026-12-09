@@ -3,7 +3,7 @@
 (async () => {
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .7).toString(16).padStart(2, '0')).join('');
+const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .9).toString(16).padStart(2, '0')).join('');
 const f2 = v => v == null ? '—' : v.toFixed(2);
 const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
 
@@ -137,7 +137,7 @@ function colors() {
   else main.applyOptions(S.style === 'candle'
     ? { upColor: up, downColor: dn, borderUpColor: up, borderDownColor: dn, wickUpColor: up, wickDownColor: dn }
     : { upColor: up, downColor: dn });
-  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: dark(b.close >= b.open ? up : dn) })) : []);  // 成交量比 K 線暗 30%
+  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: dark(b.close >= b.open ? up : dn) })) : []);  // 成交量比 K 線暗 10%
 }
 function drawEmas() {
   emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];
