@@ -268,7 +268,7 @@ tr:last-child td { border-bottom: 0; }
 button.kl-cal-day { cursor: pointer; }
 .kl-cal-day .dots { position: absolute; left: 0; right: 0; bottom: 7px; display: flex; justify-content: center; gap: 4px; }
 .kl-cal-day .dots i { width: 7px; height: 7px; border-radius: 50%; background: #f0a020; }
-.kl-cal-day .dots i.e { background: #fff; box-shadow: 0 0 0 1px #9c9c9c; }
+.kl-cal-day .dots i.e { background: #555; }
 .kl-cal-note p.ev { color: var(--ink); font-weight: 600; margin-bottom: 6px; }
 .kl-cal-day.has:hover, .kl-cal-day.on { background: var(--surface); border-color: #f0a020; }
 .kl-cal-row { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: stretch; }
@@ -303,3 +303,4 @@ button.kl-cal-day { cursor: pointer; }
 /* 月曆：滑過只是淡淡提示，選中的那天才是橘底橘框 */
 .kl-cal-day.has:hover { background: var(--surface); border-color: var(--border); }
 .kl-cal-day.on, .kl-cal-day.on:hover { background: rgba(240,160,32,.14); border-color: #f0a020; font-weight: 700; }
+.kl-lg-ev { margin-left: 10px; padding: 0 6px; border-radius: 4px; background: #555; color: #fff; font-weight: 600; }

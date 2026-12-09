@@ -174,6 +174,9 @@ function makeMain() {
   const last = BARS[N - 1].time;
   const future = markDates().filter(d => d > last).map(time => ({ time }));
   main.setData((S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b)).concat(future));
+  // 試算表「備註紀錄」：在 K 線上方標一個小箭頭
+  main.setMarkers([...EVENTS].filter(([d]) => idx.has(d)).sort(([a], [b]) => a < b ? -1 : 1)
+    .map(([d, t]) => ({ time: d, position: 'aboveBar', shape: 'arrowDown', color: '#555555', size: 0.8 })));  // 只標箭頭；文字在游標移到那天時顯示在左上
   colors();
 }
 makeMain(); drawEmas();
@@ -186,6 +189,7 @@ function buildLegend() {
 function legend(i) {
   const b = BARS[i], ch = i > 0 ? (b.close - BARS[i - 1].close) / BARS[i - 1].close * 100 : 0;
   $('lgBar').innerHTML = `${b.time}　開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b>`;
+  if (EVENTS.has(b.time)) { const e = document.createElement('span'); e.className = 'kl-lg-ev'; e.textContent = '▼ ' + EVENTS.get(b.time); $('lgBar').append(e); }
   $('legend').querySelectorAll('.kl-lg').forEach(el => { el.querySelector('.v').textContent = f2(emaV[+el.dataset.k][i]); });
 }
 $('legend').addEventListener('click', e => {
@@ -274,7 +278,7 @@ $('chart').addEventListener('mousemove', e => {
 $('chart').addEventListener('click', e => { const i = lineAt(e); if (i < 0) return; LN().splice(i, 1); linesUI(); save(); $('chart').style.cursor = ''; $('chart').title = ''; });
 $('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
 
-// 月曆：K 線圖下方，有心得（橘點）或備註（白點）的日子可以點；
+// 月曆：K 線圖下方，有心得（橘點）或備註（灰點）的日子可以點；
 // 預設選在最近有心得的那天，點了別的日子才換；選中的那天在 K 線上有垂直虛線
 const today = new Date();
 let CAL = { y: today.getFullYear(), m: today.getMonth() };
@@ -306,7 +310,7 @@ function calUI() {
 }
 function notePanel() {
   const pop = $('calPop'), ds = SEL;
-  if (!ds) { pop.innerHTML = '<p class="hint">點月曆上有點的日子，這裡會顯示那天的心得（橘點）或備註（白點）。</p>'; return; }
+  if (!ds) { pop.innerHTML = '<p class="hint">點月曆上有點的日子，這裡會顯示那天的心得（橘點）或備註（灰點）。</p>'; return; }
   pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds; pop.append(b);
   if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
   notesOn(ds).forEach(([k, t]) => {  // 每一檔的心得都列出來，前面標代號
