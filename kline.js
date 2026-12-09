@@ -39,6 +39,18 @@ try {
     });
   });
 } catch (e) { /* 試算表讀不到就略過心得 */ }
+// 備註紀錄：A 日期、B 備註，是市場事件，三檔都顯示
+const EVENTS = new Map();
+try {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('備註紀錄')}&range=A1:B&headers=1`;
+  parseCSV(await (await fetch(url)).text()).slice(1).forEach(r => {
+    const d = (r[0] || '').trim(), t = (r[1] || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !t) return;
+    EVENTS.set(d, EVENTS.has(d) ? EVENTS.get(d) + '、' + t : t);
+  });
+} catch (e) { /* 讀不到就略過 */ }
+// 這一檔所有要標的日期（心得或備註）
+const markDates = () => [...new Set([...(NOTES[SYM]?.keys() || []), ...EVENTS.keys()])].sort();
 const SYMS = ['QQQ', 'SPY', 'IWM'];
 
 let SYM, BARS = [], N = 0, CLOSES = [], OFF = 0, idx = new Map();
@@ -145,7 +157,7 @@ function makeMain() {
     : chart.addCustomSeries(ohlcView(), { priceLineVisible: true, lastValueVisible: true });
   // 心得日期若比最新資料還新（例如今天還沒收盤），先放空白位置，點才有地方顯示
   const last = BARS[N - 1].time;
-  const future = [...(NOTES[SYM]?.keys() || [])].filter(d => d > last).sort().map(time => ({ time }));
+  const future = markDates().filter(d => d > last).map(time => ({ time }));
   main.setData((S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b)).concat(future));
   colors();
 }
@@ -217,15 +229,16 @@ function showTip(dot) {
   if (tipDot === dot && !tip.hidden) return;
   strip.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
   dot.classList.add('on'); tipDot = dot;
-  tip.innerHTML = ''; const h = document.createElement('b'); h.textContent = dot.dataset.d;
-  const p = document.createElement('p'); p.textContent = NOTES[SYM].get(dot.dataset.d);
-  tip.append(h, p);
+  const d = dot.dataset.d, note = NOTES[SYM]?.get(d), ev = EVENTS.get(d);
+  tip.innerHTML = ''; const h = document.createElement('b'); h.textContent = d; tip.append(h);
+  if (ev) { const p = document.createElement('p'); p.className = 'ev'; p.textContent = '備註：' + ev; tip.append(p); }
+  if (note) { const p = document.createElement('p'); p.textContent = note; tip.append(p); }
   const x = parseFloat(dot.style.left), plotW = wrap.clientWidth - chart.priceScale('right').width();
   // 垂直虛線標出那一天
   const vl = $('vline'); vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
   const i = idx.get(dot.dataset.d); if (i != null) legend(i);
   // 字卡放在那天的左邊或右邊（哪邊空間大放哪邊），不蓋住當天 K 棒和成交量
-  const gap = Math.max(10, ts.options().barSpacing), right = x < plotW / 2;
+  const gap = Math.max(28, ts.options().barSpacing * 3), right = x < plotW / 2;
   const room = right ? plotW - x - gap - 8 : x - gap - 8;
   tip.style.maxWidth = Math.min(360, Math.max(140, room)) + 'px';
   tip.hidden = false;
@@ -239,10 +252,12 @@ const hideTip = () => {
 };
 function notesUI() {
   strip.innerHTML = ''; hideTip();
-  const m = NOTES[SYM]; if (!m) return;
-  [...m.keys()].sort().forEach(d => {
+  markDates().forEach(d => {
+    const note = NOTES[SYM]?.has(d), ev = EVENTS.has(d);
     const b = document.createElement('button');
-    b.className = 'kl-dot'; b.dataset.d = d; b.setAttribute('aria-label', `${d} 心得`);
+    b.className = 'kl-dot'; b.dataset.d = d;
+    b.setAttribute('aria-label', `${d} ${[ev && '備註', note && '心得'].filter(Boolean).join('、')}`);
+    b.innerHTML = (note ? '<i class="n"></i>' : '') + (ev ? '<i class="e"></i>' : '');
     b.onfocus = () => showTip(b); b.onblur = hideTip;
     strip.append(b);
   });
