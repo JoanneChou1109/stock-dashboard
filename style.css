@@ -46,7 +46,8 @@ body {
   font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.wrap { margin: 0 auto; padding: 0 16px; }  /* 不限制寬度，寬螢幕也填滿 */
+@media (min-width: 1400px) { .wrap { padding: 0 32px; } }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .top { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }

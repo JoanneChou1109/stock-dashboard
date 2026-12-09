@@ -54,8 +54,11 @@ async function fetchText(url, ms = 8000) {
 
 async function load(key) {
   const s = SOURCES[key];
-  try { return { rows: parseCSV(await fetchText(liveUrl(s))), live: true }; }
-  catch (e) {
+  // 試算表偶爾回應慢：失敗先再試一次（等久一點），還不行才用備份
+  for (const ms of [8000, 15000]) {
+    try { return { rows: parseCSV(await fetchText(liveUrl(s), ms)), live: true }; } catch (e) {}
+  }
+  {
     try { return { rows: parseCSV(await fetchText(s.local)), live: false }; }
     catch (e2) { return { rows: [], live: false, failed: true }; }
   }
