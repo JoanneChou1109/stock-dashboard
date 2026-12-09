@@ -185,7 +185,7 @@ function draw(id, config) {
 function line(id, rows, series, opts = {}) {
   const colors = ['--s1', '--s2', '--s3', '--s4'].map(css);
   const datasets = series.map((s, n) => ({
-    label: s.label, data: s.data, borderColor: colors[n], backgroundColor: colors[n],
+    label: s.label, data: s.data, borderColor: s.color ? css(s.color) : colors[n], backgroundColor: s.color ? css(s.color) : colors[n],
     borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
     pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
     borderDash: s.dash ? [5, 4] : undefined,
@@ -232,7 +232,12 @@ function renderTimeCharts() {
     { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
 
-  line('c-breadth', rows, [{ label: 'MMFI', data: col(rows, 5) }, { label: 'MMTH', data: col(rows, 6) }], { suffix: '%' });
+  // 順序 MMFD、MMFI、MMTH；顏色固定跟著指標走
+  line('c-breadth', rows, [
+    { label: 'MMFD', data: col(rows, 15), color: '--s3' },
+    { label: 'MMFI', data: col(rows, 5), color: '--s1' },
+    { label: 'MMTH', data: col(rows, 6), color: '--s2' },
+  ], { suffix: '%' });
   dual('c-dxygold', rows,
     { label: 'DXY', i: 7, title: 'DXY', tick: v => fmt(v, 0), tip: v => fmt(v) },
     { label: '黃金', i: 8, title: '黃金（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v, 1) });
@@ -588,7 +593,7 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
   const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
   const allLive = [s, f, e, n, m, c, sec].every(x => x.live);
   status.innerHTML = latest
-    ? `最新資料 ${latest}` + (allLive ? ' · 即時讀取自 Google 試算表' : ' · <span class="warn">無法連到 Google 試算表，顯示的是備份資料</span>')
+    ? `最新資料 ${latest}` + (allLive ? '' : ' · <span class="warn">無法連到 Google 試算表，顯示的是備份資料</span>')
     : '<span class="warn">讀不到資料</span>';
 
   renderAll(); renderEtfTable(); renderNotes(n.rows);

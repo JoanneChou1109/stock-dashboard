@@ -9,9 +9,9 @@
 <body>
 <header class="top">
   <div class="wrap top-inner">
-    <div>
+    <div class="title">
       <h1>美股日誌</h1>
-      <p class="sub" id="status">讀取資料中…</p>
+      <span class="sub" id="status">讀取資料中…</span>
     </div>
     <div class="range" role="group" aria-label="時間範圍">
       <button data-range="21">1M</button>
@@ -46,7 +46,7 @@
         <div class="chk-legend"><label class="lg-item lg-toggle"><input type="checkbox" id="pa-d10" checked><i class="sw d10"></i>距 10 EMA</label><label class="lg-item lg-toggle"><input type="checkbox" id="pa-d20" checked><i class="sw d20"></i>距 20 EMA</label><label class="lg-item lg-toggle"><input type="checkbox" id="pa-q" checked><i class="sw q"></i>四分位門檻</label></div>
       </figure>
       <figure class="card wide"><figcaption>QQQ / SPY / IWM / RSP 累積漲跌<span>從所選範圍第一天起算</span></figcaption><div class="plot"><canvas id="c-cum"></canvas></div></figure>
-      <figure class="card"><figcaption>市場廣度<span>MMFI：站上 50 日線比例；MMTH：站上 200 日線比例（%）</span></figcaption><div class="plot"><canvas id="c-breadth"></canvas></div></figure>
+      <figure class="card"><figcaption>市場廣度<span>MMFD：站上 5 日線比例；MMFI：站上 50 日線比例；MMTH：站上 200 日線比例（%）</span></figcaption><div class="plot"><canvas id="c-breadth"></canvas></div></figure>
       <figure class="card"><figcaption>Finviz 篩選檔數 vs SPY、QQQ<span>虛線：每日符合條件的檔數（左軸）；實線：股價（右軸）</span></figcaption><div class="plot"><canvas id="c-finviz"></canvas></div></figure>
     </div>
   </section>
