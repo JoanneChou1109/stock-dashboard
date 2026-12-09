@@ -229,7 +229,13 @@ tr:last-child td { border-bottom: 0; }
 .kl-strip { position: relative; height: 16px; border-top: 1px solid var(--grid); cursor: default; }
 .kl-dot { position: absolute; top: 50%; width: var(--dot, 6px); height: var(--dot, 6px); padding: 0; border: 0; border-radius: 50%; background: #f0a020; transform: translate(-50%, -50%); pointer-events: none; }
 .kl-dot.on, .kl-dot:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px #f0a020; }
-.kl-tip { position: absolute; bottom: 22px; z-index: 6; max-width: min(360px, calc(100% - 16px)); padding: 10px 12px; border-radius: 10px; background: #2b2b2b; color: #efefef; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.45); font-size: 13px; line-height: 1.55; pointer-events: none; }
+.kl-tip { position: absolute; bottom: 22px; z-index: 6; max-width: min(360px, calc(100% - 16px)); padding: 10px 12px; border-radius: 10px; background: rgba(30, 30, 30, .62); color: #efefef; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.45); font-size: 13px; line-height: 1.55; pointer-events: none; }
 .kl-tip b { display: block; font: 600 12px ui-monospace, monospace; color: #f0a020; margin-bottom: 4px; }
 .kl-tip p { margin: 0; }
 .kl-tip[hidden] { display: none; }
+/* 總覽頁：時間範圍在中間偏右，總覽／K 線圖放最右邊 */
+.top-inner .range { margin-left: auto; }
+.range + .pages { margin-left: 0; }
+/* 指到心得時，那天的垂直虛線 */
+.kl-vline { position: absolute; top: 0; width: 0; border-left: 1px dashed rgba(240, 160, 32, .85); z-index: 3; pointer-events: none; }
+.kl-vline[hidden] { display: none; }

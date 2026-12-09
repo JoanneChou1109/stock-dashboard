@@ -219,11 +219,24 @@ function showTip(dot) {
   dot.classList.add('on'); tipDot = dot;
   tip.innerHTML = ''; const h = document.createElement('b'); h.textContent = dot.dataset.d;
   const p = document.createElement('p'); p.textContent = NOTES[SYM].get(dot.dataset.d);
-  tip.append(h, p); tip.hidden = false;
-  const W = wrap.clientWidth, w = tip.offsetWidth, x = parseFloat(dot.style.left);
-  tip.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + 'px';
+  tip.append(h, p);
+  const x = parseFloat(dot.style.left), plotW = wrap.clientWidth - chart.priceScale('right').width();
+  // 垂直虛線標出那一天
+  const vl = $('vline'); vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
+  const i = idx.get(dot.dataset.d); if (i != null) legend(i);
+  // 字卡放在那天的左邊或右邊（哪邊空間大放哪邊），不蓋住當天 K 棒和成交量
+  const gap = Math.max(10, ts.options().barSpacing), right = x < plotW / 2;
+  const room = right ? plotW - x - gap - 8 : x - gap - 8;
+  tip.style.maxWidth = Math.min(360, Math.max(140, room)) + 'px';
+  tip.hidden = false;
+  const w = tip.offsetWidth;
+  tip.style.left = (right ? x + gap : x - gap - w) + 'px';
 }
-const hideTip = () => { tip.hidden = true; tipDot = null; strip.querySelectorAll('.on').forEach(x => x.classList.remove('on')); };
+const hideTip = () => {
+  tip.hidden = true; tipDot = null; $('vline').hidden = true;
+  strip.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  if (hover == null) legend(N - 1);
+};
 function notesUI() {
   strip.innerHTML = ''; hideTip();
   const m = NOTES[SYM]; if (!m) return;
