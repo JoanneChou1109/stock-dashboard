@@ -125,6 +125,9 @@ const chart = LC.createChart($('chart'), {
 });
 
 let main = null, pls = [], emaS = [], emaV = [];
+// 縱軸縮放：游標在右邊價格刻度上滾動滑鼠滾輪；FIX 是縮放後的價格範圍，null 表示自動
+let FIX = null;
+const FIXP = orig => FIX ? { priceRange: { minValue: FIX[0], maxValue: FIX[1] } } : orig();
 const volS = chart.addHistogramSeries({ priceScaleId: 'v', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
 chart.priceScale('v').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
 
@@ -140,7 +143,7 @@ function drawEmas() {
   emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];
   S.emas.forEach(e => {
     const v = ema(e.p).slice(OFF); emaV.push(v);
-    const s = chart.addLineSeries({ color: e.c, lineWidth: 1, visible: e.on, priceLineVisible: false, lastValueVisible: e.on, crosshairMarkerVisible: false });
+    const s = chart.addLineSeries({ autoscaleInfoProvider: FIXP, color: e.c, lineWidth: 1, visible: e.on, priceLineVisible: false, lastValueVisible: e.on, crosshairMarkerVisible: false });
     s.setData(BARS.map((b, i) => v[i] == null ? { time: b.time } : { time: b.time, value: +v[i].toFixed(2) }));
     emaS.push(s);
   });
@@ -164,9 +167,9 @@ function ohlcView() {
 }
 function makeMain() {
   if (main) chart.removeSeries(main); pls = [];
-  main = S.style === 'candle' ? chart.addCandlestickSeries({ priceLineVisible: true })
-    : S.style === 'line' ? chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: true, crosshairMarkerRadius: 3 })
-    : chart.addCustomSeries(ohlcView(), { priceLineVisible: true, lastValueVisible: true });
+  main = S.style === 'candle' ? chart.addCandlestickSeries({ autoscaleInfoProvider: FIXP, priceLineVisible: true })
+    : S.style === 'line' ? chart.addLineSeries({ autoscaleInfoProvider: FIXP, lineWidth: 1.5, priceLineVisible: true, crosshairMarkerRadius: 3 })
+    : chart.addCustomSeries(ohlcView(), { autoscaleInfoProvider: FIXP, priceLineVisible: true, lastValueVisible: true });
   // 心得日期若比最新資料還新（例如今天還沒收盤），先放空白位置，點才有地方顯示
   const last = BARS[N - 1].time;
   const future = markDates().filter(d => d > last).map(time => ({ time }));
@@ -230,7 +233,7 @@ function linesUI() {
   pls = LN().map(v => main.createPriceLine({ price: v, color: css('--cat'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
   $('lines').innerHTML = LN().length
     ? LN().map((v, i) => `<span class="num">${f2(v)}<button data-i="${i}" aria-label="刪除 ${f2(v)} 線">✕</button></span>`).join('')
-    : '<em>還沒有水平線。按「畫水平線」後點圖表上的價位。</em>';
+    : '<em>還沒有水平線。按「畫水平線」後點圖表上的價位；要刪除，點圖上那條線右邊的價格。</em>';
 }
 linesUI();
 function setDraw(on) { drawing = on; wrap.classList.toggle('draw', on); $('drawBtn').setAttribute('aria-pressed', String(on)); }
@@ -240,6 +243,35 @@ chart.subscribeClick(p => {
   if (!drawing || !p.point) return; const v = main.coordinateToPrice(p.point.y); if (v == null) return;
   LN().push(Math.round(v * 100) / 100); linesUI(); save(); setDraw(false);
 });
+// 在圖上點水平線右邊的價格標籤就刪掉那條線
+function onAxis(e) {  // 游標是否在右邊價格刻度上；是的話回傳圖內的 y
+  const r = $('chart').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return x >= r.width - chart.priceScale('right').width() && y >= 0 && y <= r.height - ts.height() ? y : null;
+}
+$('chart').addEventListener('wheel', e => {
+  const y = onAxis(e); if (y == null || !main) return;
+  e.preventDefault(); e.stopPropagation();
+  const T = v => S.log ? Math.log(v) : v, U = v => S.log ? Math.exp(v) : v;
+  const H = $('chart').offsetHeight - ts.height();
+  const hi = T(main.coordinateToPrice(0)), lo = T(main.coordinateToPrice(H)), c = T(main.coordinateToPrice(y));
+  if (![hi, lo, c].every(Number.isFinite)) return;
+  const f = Math.exp(Math.max(-1, Math.min(1, e.deltaY / 500)));  // 往下滾＝縮小（範圍變大），往上滾＝放大
+  const nLo = c - (c - lo) * f, nHi = c + (hi - c) * f, span = nHi - nLo;
+  FIX = [U(nLo + .22 * span), U(nHi - .1 * span)];  // 扣掉上下留白（scaleMargins）
+  chart.priceScale('right').applyOptions({ autoScale: true });
+}, { capture: true, passive: false });
+$('chart').addEventListener('dblclick', e => { if (onAxis(e) == null) return; FIX = null; chart.priceScale('right').applyOptions({ autoScale: true }); });
+function lineAt(e) {
+  const y = onAxis(e); if (y == null) return -1;
+  let best = -1, bd = 11;
+  LN().forEach((v, i) => { const py = main.priceToCoordinate(v); if (py != null && Math.abs(py - y) < bd) { bd = Math.abs(py - y); best = i; } });
+  return best;
+}
+$('chart').addEventListener('mousemove', e => {
+  const i = lineAt(e); $('chart').style.cursor = i >= 0 ? 'pointer' : '';
+  $('chart').title = i >= 0 ? `點一下刪除 ${f2(LN()[i])} 這條線` : '';
+});
+$('chart').addEventListener('click', e => { const i = lineAt(e); if (i < 0) return; LN().splice(i, 1); linesUI(); save(); $('chart').style.cursor = ''; $('chart').title = ''; });
 $('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
 
 // 月曆：K 線圖下方，有心得的日子有橘點；游標移過去顯示心得，K 線那天出現垂直虛線
@@ -324,7 +356,7 @@ const logUI = () => {
   $('logQ').setAttribute('aria-pressed', String(!!S.log));
 };
 logUI();
-$('logQ').onclick = () => { S.log = !S.log; logUI(); save(); };
+$('logQ').onclick = () => { FIX = null; S.log = !S.log; logUI(); save(); };
 
 // 均線與工具：按按鈕跳出視窗；按 ✕、Esc 或點視窗外面關閉
 const dlg = $('ctl');
@@ -337,6 +369,7 @@ $('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };
 
 // 切換標的
 function go(s) {
+  FIX = null;
   if (!RAW[s] || s === SYM) return;
   loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126); notesUI();
 }
