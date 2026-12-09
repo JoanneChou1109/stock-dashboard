@@ -74,12 +74,14 @@ function loadData(s) {
 
 const DEF = () => ({
   emas: [{ p: 10, c: '#222222', on: true }, { p: 20, c: '#e08a00', on: true },
-         { p: 50, c: '#7b3fbf', on: true }, { p: 200, c: '#c62828', on: true }],
+         { p: 50, c: '#7b3fbf', on: true }, { p: 100, c: '#2e7d32', on: true }, { p: 200, c: '#c62828', on: true }],
   up: '#1565c0', dn: '#c2185b', style: 'bar', vol: true, log: false, linesBy: {},
 });
 const KEY = 'stock-dashboard:kline';
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!S || !Array.isArray(S.emas) || S.emas.length !== 4) S = DEF();
+// 舊設定只有 4 條均線：在 50 和 200 之間補上 100 天，其他設定保留
+if (S && Array.isArray(S.emas) && S.emas.length === 4) S.emas.splice(3, 0, DEF().emas[3]);
+if (!S || !Array.isArray(S.emas) || S.emas.length !== 5) S = DEF();
 // 圖改回淺色底：還在用舊深色底預設色的，換成在白底上看得清楚的顏色
 { const D = DEF(), OLD = { '#ffffff': 0, '#191919': 0, '#4fa8d8': 1, '#e0609a': 2 };
   S.emas.forEach((e, i) => { if (OLD[e.c] === i) e.c = D.emas[i].c; });
