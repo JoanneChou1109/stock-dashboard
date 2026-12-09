@@ -319,3 +319,4 @@ button.kl-cal-day { cursor: pointer; }
 /* logo：像素笑臉，放大時保持銳利 */
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand img { width: 26px; height: 26px; image-rendering: pixelated; flex: none; }
+.title { align-items: center; }  /* logo、標題、最新資料垂直置中 */
