@@ -1,0 +1,613 @@
+/* ===== 設定：換試算表時只要改這裡 ===== */
+const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
+const SOURCES = {
+  stats:  { sheet: 'Statistics', range: 'A1:Z',     extra: '',          local: 'data/statistics.csv' },
+  finviz: { sheet: 'Finviz',     range: 'A1:E',     extra: '',          local: 'data/finviz.csv' },
+  etf:    { sheet: 'ETF',        range: 'A1:L',     extra: '&headers=1', local: 'data/etf.csv' },
+  notes:  { sheet: 'S圖',        range: 'O1:O30',   extra: '&headers=0', local: 'data/notes.csv' },
+  mr:     { sheet: 'Market Regime', range: 'A1:L', extra: '&headers=1', local: 'data/market_regime.csv' },
+  cats:   { sheet: '備註紀錄',   range: 'A1:B',     extra: '&headers=1', local: 'data/catalysts.csv' },
+  sectors:{ sheet: '漲跌幅 (%)', range: 'A1:AA100', extra: '&headers=1', local: 'data/sectors.csv' },
+};
+/* ====================================== */
+
+const liveUrl = s =>
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(s.sheet)}&range=${s.range}${s.extra}`;
+
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+const num = s => {
+  if (s == null) return null;
+  const t = String(s).replace(/[$,%\s]/g, '');
+  if (t === '' || isNaN(+t)) return null;
+  return +t;
+};
+
+async function fetchText(url, ms = 8000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const t = await r.text();
+    if (/^\s*</.test(t)) throw new Error('not csv'); // 未公開時 Google 會回傳登入頁
+    return t;
+  } finally { clearTimeout(timer); }
+}
+
+async function load(key) {
+  const s = SOURCES[key];
+  try { return { rows: parseCSV(await fetchText(liveUrl(s))), live: true }; }
+  catch (e) {
+    try { return { rows: parseCSV(await fetchText(s.local)), live: false }; }
+    catch (e2) { return { rows: [], live: false, failed: true }; }
+  }
+}
+
+/* ---------- 狀態 ---------- */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
+const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
+  '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD'];
+let STATS = [], FINVIZ = [], ETF = [], RANGE = 126, ETF_COL = 7;  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
+const charts = {};
+
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const md = d => d.slice(5).replace('-', '/');
+const fmt = (v, dp = 2) => v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const sign = (v, dp = 2, suf = '') => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), dp) + suf;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const slice = arr => RANGE > 0 ? arr.slice(-RANGE) : arr;
+const col = (rows, i) => rows.map(r => num(r[i]));
+
+/* ---------- 重點數字 ---------- */
+// 順序即顯示順序；i 是 STAT_COLS 裡的位置
+const KPIS = [
+  { name: 'QQQ', i: 1, dp: 2, mode: 'pct' },
+  { name: 'SPY', i: 2, dp: 2, mode: 'pct' },
+  { name: 'IWM', i: 3, dp: 2, mode: 'pct' },
+  { name: 'MMFD', i: 15, dp: 2, mode: 'abs', unit: '%' },
+  { name: '美元指數 DXY', i: 7, dp: 2, mode: 'pct' },
+  { name: '黃金', i: 8, dp: 1, mode: 'pct' },
+  { name: '高收益債利差', i: 13, dp: 2, mode: 'abs', unit: '%', invert: true },  // 利差擴大對股市不利：上升紅、下降綠
+];
+function lastTwo(k) {
+  const out = [];
+  for (let r = STATS.length - 1; r >= 0 && out.length < 2; r--) {
+    const v = num(STATS[r][k.i]);
+    if (v != null) out.push({ v, date: STATS[r][0] });
+  }
+  return out;
+}
+
+// 數值右邊放大字的漲跌：漲綠、跌紅（invert 的項目相反）
+function renderKpis() {
+  const latest = STATS.length ? STATS[STATS.length - 1][0] : '';
+  document.getElementById('kpis').innerHTML = KPIS.map(k => {
+    const [a, b] = lastTwo(k);
+    if (!a) return `<div class="kpi"><div class="k"><span>${esc(k.name)}</span></div>
+      <div class="vrow"><span class="v">—</span></div><div class="hint">試算表還沒有資料</div></div>`;
+    let d = '', cls = 'flat';
+    if (b) {
+      const ch = k.mode === 'pct' ? (a.v / b.v - 1) * 100 : a.v - b.v;
+      const dir = Math.sign(Math.round(ch * 1000));
+      const good = k.invert ? -dir : dir;
+      cls = good > 0 ? 'up' : good < 0 ? 'down' : 'flat';
+      d = `${dir > 0 ? '▲' : dir < 0 ? '▼' : '■'} ${sign(ch, 2, k.mode === 'pct' ? '%' : '')}`;
+    }
+    const stale = a.date !== latest ? ` · ${md(a.date)}` : '';
+    return `<div class="kpi"><div class="k"><span>${esc(k.name)}${stale}</span></div>
+      <div class="vrow"><span class="v">${fmt(a.v, k.dp)}${k.unit || ''}</span><span class="d ${cls}">${d}</span></div></div>`;
+  }).join('');
+}
+
+/* ---------- 圖表共用 ---------- */
+function baseOptions({ suffix = '', dp = 2, legend = false, zero = false } = {}) {
+  const ink2 = css('--ink-2'), grid = css('--grid');
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: legend, position: 'bottom', labels: { color: ink2, usePointStyle: true, pointStyle: 'line', boxWidth: 18, padding: 14 } },
+      tooltip: {
+        backgroundColor: css('--surface'), titleColor: css('--ink'), bodyColor: css('--ink'),
+        borderColor: css('--axis'), borderWidth: 1, padding: 10, boxPadding: 4, usePointStyle: true,
+        callbacks: { label: c => ` ${c.dataset.label}：${c.raw == null ? '—' : fmt(c.raw, dp) + suffix}` },
+      },
+    },
+    scales: {
+      x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { color: ink2, maxTicksLimit: 6, maxRotation: 0 } },
+      y: {
+        grid: { color: c => zero && c.tick.value === 0 ? css('--axis') : grid },
+        border: { display: false },
+        ticks: { color: ink2, maxTicksLimit: 6, callback: v => fmt(v, Math.min(dp, 2)) + suffix },
+      },
+    },
+  };
+}
+
+// 每張圖取消勾選的線，依圖和名稱記住；存在這個瀏覽器裡，重開網站也記得
+const STORE_KEY = 'stock-dashboard:hidden';
+const HIDDEN = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, new Set(v)]));
+  } catch { return {}; }
+})();
+function saveHidden() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(Object.entries(HIDDEN).map(([k, v]) => [k, [...v]])))); } catch {}
+}
+
+function draw(id, config) {
+  if (charts[id]) charts[id].destroy();
+  const canvas = document.getElementById(id), lg = config.options?.plugins?.legend;
+  const plot = canvas.parentElement;
+  let box = plot.nextElementSibling?.dataset.auto ? plot.nextElementSibling : null;  // 只動程式自己產生的圖例
+  if (lg?.display) {
+    lg.display = false;  // 改用下方可勾選的 HTML 圖例
+    const hid = HIDDEN[id] ||= new Set();
+    config.data.datasets.forEach(d => { if (hid.has(d.label)) d.hidden = true; });
+    if (!box) { box = document.createElement('div'); box.className = 'chk-legend'; box.dataset.auto = '1'; plot.after(box); }
+    box.innerHTML = '';
+    config.data.datasets.forEach((d, i) => {
+      const color = Array.isArray(d.borderColor) || !d.borderColor ? d.backgroundColor : d.borderColor;
+      const dashed = d.borderDash?.length;
+      const lab = document.createElement('label'); lab.className = 'lg-item lg-toggle';
+      lab.innerHTML = `<input type="checkbox" ${hid.has(d.label) ? '' : 'checked'}><i class="sw" style="border-top:2px ${dashed ? 'dashed' : 'solid'} ${Array.isArray(color) ? color[0] : color}"></i>${esc(d.label)}`;
+      lab.querySelector('input').addEventListener('change', ev => {
+        ev.target.checked ? hid.delete(d.label) : hid.add(d.label);
+        saveHidden();
+        charts[id].setDatasetVisibility(i, ev.target.checked); charts[id].update();
+      });
+      box.append(lab);
+    });
+  } else if (box) box.remove();
+  charts[id] = new Chart(canvas, config);
+}
+
+function line(id, rows, series, opts = {}) {
+  const colors = ['--s1', '--s2', '--s3', '--s4'].map(css);
+  const datasets = series.map((s, n) => ({
+    label: s.label, data: s.data, borderColor: colors[n], backgroundColor: colors[n],
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
+    borderDash: s.dash ? [5, 4] : undefined,
+  }));
+  draw(id, { type: 'line', data: { labels: rows.map(r => md(r[0])), datasets },
+    options: baseOptions({ ...opts, legend: series.length > 1 }) });
+}
+
+/* 雙軸折線圖：left 用左軸，right 用右軸 */
+function dual(id, rows, left, right) {
+  const o = baseOptions({ legend: true });
+  const axis = (s, pos) => ({
+    position: pos, beginAtZero: false, border: { display: false },
+    grid: pos === 'left' ? o.scales.y.grid : { display: false },
+    title: { display: true, text: s.title, color: css('--ink-2') },
+    ticks: { color: css('--ink-2'), maxTicksLimit: 6, callback: s.tick },
+  });
+  o.scales.y = axis(left, 'left');
+  o.scales.y1 = axis(right, 'right');
+  o.plugins.tooltip.callbacks.label = c =>
+    ` ${c.dataset.label}：${c.raw == null ? '—' : (c.dataset.yAxisID === 'y1' ? right : left).tip(c.raw)}`;
+  const ds = (s, axisId, color) => ({
+    label: s.label, data: col(rows, s.i), yAxisID: axisId, borderColor: color, backgroundColor: color,
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
+  });
+  draw(id, { type: 'line',
+    data: { labels: rows.map(r => md(r[0])), datasets: [ds(left, 'y', css('--s1')), ds(right, 'y1', css('--s2'))] },
+    options: o });
+}
+
+/* ---------- 各圖 ---------- */
+function renderTimeCharts() {
+  const rows = slice(STATS);
+  if (!rows.length) return;
+
+  const cum = i => {
+    const vals = col(rows, i);
+    const base = vals.find(v => v != null);
+    return vals.map(v => v == null || !base ? null : (v / base - 1) * 100);
+  };
+  line('c-cum', rows, [
+    { label: 'QQQ', data: cum(1) }, { label: 'SPY', data: cum(2) },
+    { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
+  ], { suffix: '%', zero: true });
+
+  line('c-breadth', rows, [{ label: 'MMFI', data: col(rows, 5) }, { label: 'MMTH', data: col(rows, 6) }], { suffix: '%' });
+  dual('c-dxygold', rows,
+    { label: 'DXY', i: 7, title: 'DXY', tick: v => fmt(v, 0), tip: v => fmt(v) },
+    { label: '黃金', i: 8, title: '黃金（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v, 1) });
+  dual('c-hy2s10s', rows,
+    { label: '高收益債利差', i: 13, title: '高收益債利差（%）', tick: v => fmt(v, 1) + '%', tip: v => fmt(v) + '%' },
+    { label: '2s10s', i: 12, title: '2s10s（%）', tick: v => fmt(v, 2) + '%', tip: v => fmt(v) + '%' });
+  line('c-wti', rows, [{ label: 'WTI', data: col(rows, 9) }]);
+  line('c-infl', rows, [{ label: '10Y 通膨預期', data: col(rows, 10) }, { label: '實質利率', data: col(rows, 11) }], { suffix: '%' });
+  dual('c-xlyxlp', rows,
+    { label: 'XLY/XLP', i: 14, title: 'XLY/XLP', tick: v => fmt(v, 2), tip: v => fmt(v, 3) },
+    { label: 'SPY', i: 2, title: 'SPY（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v) });
+
+  const fv = slice(FINVIZ);
+  const fo = baseOptions({ dp: 0, legend: true });
+  fo.scales.y.title = { display: true, text: '檔數', color: css('--ink-2') };
+  fo.scales.y1 = {
+    position: 'right', beginAtZero: false, grace: '8%', grid: { display: false }, border: { display: false },
+    title: { display: true, text: '股價（$）', color: css('--ink-2') },
+    ticks: { color: css('--ink-2'), maxTicksLimit: 6, callback: v => '$' + fmt(v, 0) },
+  };
+  fo.plugins.tooltip.callbacks.label = c =>
+    ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw, 0) + ' 檔'}`;
+  const priceLine = (label, i, color) => ({
+    type: 'line', label, data: fv.map(r => num(r[i])), yAxisID: 'y1', order: 0,
+    borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
+    pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
+  });
+  draw('c-finviz', {
+    type: 'bar',
+    data: { labels: fv.map(r => md(r[0])), datasets: [
+      { type: 'line', label: '篩選檔數', data: fv.map(r => num(r[1])), yAxisID: 'y', order: 1,
+        borderColor: css('--ink-2'), backgroundColor: css('--ink-2'), borderWidth: 2, borderDash: [6, 4],
+        pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
+        tension: 0.25, spanGaps: true },
+      priceLine('QQQ', 3, css('--s1')),
+      priceLine('SPY', 2, css('--s2')),
+    ] },
+    options: fo,
+  });
+}
+
+/* ---------- QQQ 價格與 10 EMA（Market Regime + 備註紀錄） ---------- */
+let MR = [], CATS = [], PA_CAT = true;
+
+const pct = v => v == null ? '—' : `<b style="color:var(${v >= 0 ? '--up' : '--down'})">${sign(v, 2, '%')}</b>`;
+function paReadout(r) {
+  const el = document.getElementById('pa-readout'), el2 = document.getElementById('dist-readout');
+  if (!r) { el.textContent = el2.textContent = ''; return; }
+  el.innerHTML = `${r.date}：收盤 <b>$${fmt(r.close)}</b> ｜ 10 EMA <span class="e">$${fmt(r.ema)}</span>` +
+    (r.dist == null ? '' : ` ｜ 距 10 EMA ${pct(r.dist)}`);
+  el2.innerHTML = `距 10 EMA ${pct(r.dist)} ｜ 距 20 EMA ${pct(r.d20)}` +
+    (r.qHi == null ? '' : ` ｜ 四分位 ${sign(r.qHi, 2, '%')} / ${sign(r.qLo, 2, '%')}`);
+}
+
+// 偏離度圖上的事件：只畫淡淡的虛線
+const catLinesPlugin = {
+  id: 'catLines',
+  beforeDatasetsDraw(chart, _a, opts) {
+    if (!opts.show) return;
+    const { ctx, chartArea: area, scales: { x } } = chart;
+    ctx.save(); ctx.strokeStyle = css('--cat'); ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    opts.items.forEach(it => { const px = x.getPixelForValue(it.index);
+      ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke(); });
+    ctx.restore();
+  },
+};
+
+function renderDist(rows, items) {
+  const o = baseOptions({ suffix: '%', zero: true });
+  o.scales.x.ticks.maxTicksLimit = document.getElementById('c-pa').parentElement.clientWidth < 520 ? 4 : 8;
+  o.plugins.catLines = { show: PA_CAT, items };
+  o.plugins.tooltip.callbacks = {
+    title: c => rows[c[0].dataIndex].date,
+    label: c => ` ${c.dataset.label}：${sign(c.raw, 2, '%')}`,
+  };
+  o.onHover = (_e, els) => paReadout(els.length ? rows[els[0].index] : rows[rows.length - 1]);
+  const ink = css('--ink'), q = css('--ink-2');
+  const base = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    pointHoverBorderColor: css('--surface'), tension: 0.3, spanGaps: true };
+  const datasets = [
+    { ...base, label: '距 10 EMA', data: rows.map(r => r.dist), borderColor: ink, backgroundColor: ink,
+      hidden: !document.getElementById('pa-d10').checked,
+      fill: { target: { value: 0 }, above: css('--fill-up'), below: css('--fill-down') } },
+  ];
+  if (document.getElementById('pa-d20').checked) datasets.push({ ...base, label: '距 20 EMA', data: rows.map(r => r.d20), borderColor: css('--s1'), backgroundColor: css('--s1'), fill: false });
+  if (document.getElementById('pa-q').checked) {
+    const qd = (label, key) => ({ ...base, label, data: rows.map(r => r[key]), borderColor: q, backgroundColor: q,
+      borderWidth: 1.5, borderDash: [6, 4], tension: 0, pointHoverRadius: 0, fill: false });
+    datasets.push(qd('上四分位', 'qHi'), qd('下四分位', 'qLo'));
+  }
+  draw('c-dist', { type: 'line', data: { labels: rows.map(r => md(r.date)), datasets }, options: o, plugins: [catLinesPlugin] });
+  document.getElementById('c-dist').onmouseleave = () => paReadout(rows[rows.length - 1]);
+}
+
+// 在圖上畫事件：上方標籤（自動分行避免重疊）＋虛線＋收盤價上的圓點
+const catalystPlugin = {
+  id: 'catalysts',
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts.show || !opts.items.length) return;
+    const { ctx, chartArea: area, scales: { x, y } } = chart;
+    const color = css('--cat'), bg = css('--cat-bg'), ink = css('--ink');
+    ctx.save();
+    ctx.font = '600 11px ' + Chart.defaults.font.family;
+    const H = 18, GAP = 4, PADX = 7, MAXW = opts.narrow ? 74 : 104, rowsEnd = [];
+    const fit = t => {
+      if (ctx.measureText(t).width + PADX * 2 <= MAXW) return t;
+      while (t.length > 1 && ctx.measureText(t + '…').width + PADX * 2 > MAXW) t = t.slice(0, -1);
+      return t + '…';
+    };
+    opts.items.forEach(it => {
+      const px = x.getPixelForValue(it.index), py = y.getPixelForValue(it.close);
+      const text = fit(it.label), w = Math.min(MAXW, ctx.measureText(text).width + PADX * 2);
+      let left = Math.max(area.left, Math.min(px - w / 2, area.right - w));
+      let row = rowsEnd.findIndex(end => left > end + GAP);
+      if (row === -1) row = rowsEnd.length < opts.maxRows ? rowsEnd.length : opts.maxRows - 1;
+      rowsEnd[row] = left + w;
+      const top = area.top - opts.labelSpace + row * (H + GAP);
+      // 虛線
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(px, top + H); ctx.lineTo(px, py); ctx.stroke();
+      ctx.setLineDash([]);
+      // 標籤
+      ctx.fillStyle = bg; ctx.strokeStyle = color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(left, top, w, H, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ink; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      ctx.fillText(text, left + w / 2, top + H / 2 + 0.5);
+      // 圓點
+      ctx.fillStyle = color; ctx.strokeStyle = css('--surface'); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+    ctx.restore();
+  },
+};
+
+function renderPA() {
+  if (!MR.length) return;
+  PA_CAT = document.getElementById('pa-cat').checked;
+  const rows = MR.slice(-RANGE);
+  const first = rows[0].date, last = rows[rows.length - 1].date;
+  const byDate = new Map(rows.map((r, i) => [r.date, i]));
+  // 事件日若不是交易日，對到之後最近的交易日
+  const items = CATS.filter(c => c.date >= first && c.date <= last).map(c => {
+    let i = byDate.get(c.date);
+    if (i == null) i = rows.findIndex(r => r.date >= c.date);
+    return i < 0 ? null : { index: i, close: rows[i].close, label: c.label, date: c.date };
+  }).filter(Boolean).sort((a, b) => a.index - b.index);
+  const evAt = new Map();
+  items.forEach(it => evAt.set(it.index, [...(evAt.get(it.index) || []), it.label]));
+
+  const narrow = document.getElementById('c-pa').parentElement.clientWidth < 520;
+  const maxRows = narrow ? 6 : 4, labelSpace = PA_CAT && items.length ? maxRows * 22 + 6 : 0;
+  const o = baseOptions({ dp: 2 });
+  o.layout = { padding: { top: labelSpace + 4 } };
+  o.scales.y.beginAtZero = false;
+  o.scales.y.grace = '4%';
+  o.scales.y.ticks.callback = v => '$' + fmt(v, 0);
+  o.scales.x.ticks.maxTicksLimit = document.getElementById('c-pa').parentElement.clientWidth < 520 ? 4 : 8;
+  o.plugins.catalysts = { show: PA_CAT, items, maxRows, labelSpace, narrow };
+  o.plugins.tooltip.callbacks = {
+    title: c => rows[c[0].dataIndex].date,
+    label: c => ` ${c.dataset.label}：$${fmt(c.raw)}`,
+    afterBody: c => {
+      const r = rows[c[0].dataIndex], ev = evAt.get(c[0].dataIndex);
+      const out = r.dist == null ? [] : [`距 10 EMA：${sign(r.dist, 2, '%')}`];
+      if (PA_CAT && ev) out.push(...ev.map(e => `事件：${e}`));
+      return out;
+    },
+  };
+  o.onHover = (_e, els) => paReadout(els.length ? rows[els[0].index] : rows[rows.length - 1]);
+  const ink = css('--ink'), ema = css('--ema');
+  const showClose = document.getElementById('pa-close').checked, showEma = document.getElementById('pa-ema').checked;
+  draw('c-pa', {
+    type: 'line',
+    data: {
+      labels: rows.map(r => md(r.date)),
+      datasets: [
+        { label: '收盤', data: rows.map(r => r.close), borderColor: ink, backgroundColor: ink, borderWidth: 2,
+          pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
+          tension: 0.3, order: 0, hidden: !showClose,
+          fill: showClose && showEma ? { target: 1, above: css('--fill-up'), below: css('--fill-down') } : false },
+        { label: '10 EMA', data: rows.map(r => r.ema), borderColor: ema, backgroundColor: ema, borderWidth: 2,
+          pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
+          tension: 0.3, order: 1, fill: false, hidden: !showEma },
+      ],
+    },
+    options: o,
+    plugins: [catalystPlugin],
+  });
+  document.getElementById('c-pa').onmouseleave = () => paReadout(rows[rows.length - 1]);
+  renderDist(rows, items);
+  paReadout(rows[rows.length - 1]);
+}
+
+/* ---------- 類股漲跌幅（漲跌幅 (%) 分頁） ---------- */
+let SEC = { big: [], small: [] }, SEC_LEVEL = 'big', SEC_P = 'd';
+const SEC_LABEL = { d: '一日', w: '一週', m: '一個月' };
+
+function parseSectors(rows) {
+  const body = rows.slice(1);
+  // 大類：A 名稱、B 一週、C 一個月、D 一日
+  SEC.big = body.filter(r => (r[0] || '').trim())
+    .map(r => ({ name: r[0].trim(), w: num(r[1]), m: num(r[2]), d: num(r[3]) }));
+  // 小類：T/U 一日、W/X 一週、Z/AA 一個月，三張各自排序的表，用名稱對起來
+  const map = new Map();
+  const put = (ni, vi, key) => body.forEach(r => {
+    const n = (r[ni] || '').trim(); if (!n) return;
+    if (!map.has(n)) map.set(n, { name: n, d: null, w: null, m: null });
+    map.get(n)[key] = num(r[vi]);
+  });
+  put(19, 20, 'd'); put(22, 23, 'w'); put(25, 26, 'm');
+  SEC.small = [...map.values()];
+}
+
+// 柱頂（漲）或柱底（跌）寫上數值，文字轉 90 度
+const barValuePlugin = {
+  id: 'barValues',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart, meta = chart.getDatasetMeta(0), data = chart.data.datasets[0].data;
+    ctx.save(); ctx.font = (chart.options.plugins.barValues?.flat ? '11px ' : '10px ') + Chart.defaults.font.family; ctx.fillStyle = css('--ink-2'); ctx.textBaseline = 'middle';
+    meta.data.forEach((bar, i) => {
+      const v = data[i];
+      if (chart.options.plugins.barValues?.flat) {  // 柱子夠寬時橫寫在柱頂／柱底
+        ctx.textAlign = 'center'; ctx.textBaseline = v >= 0 ? 'bottom' : 'top';
+        ctx.fillText(sign(v, 2, '%'), bar.x, bar.y + (v >= 0 ? -4 : 4)); return;
+      }
+      ctx.save(); ctx.translate(bar.x, bar.y + (v >= 0 ? -4 : 4)); ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = v >= 0 ? 'left' : 'right';
+      ctx.fillText(sign(v, 2, '%'), 0, 0); ctx.restore();
+    });
+    ctx.restore();
+  },
+};
+
+// 直立柱狀圖：類股名稱在下方直書（一個字一行），由漲到跌從左排到右
+function renderSectors() {
+  const list = SEC[SEC_LEVEL].filter(s => s[SEC_P] != null).sort((a, b) => b[SEC_P] - a[SEC_P]);
+  document.getElementById('sec-note').textContent =
+    `${SEC_LEVEL === 'big' ? '大類' : '小類'}・${SEC_LABEL[SEC_P]}漲跌幅，共 ${list.length} 類，由漲到跌排列`;
+  const plot = document.getElementById('sec-plot');
+  plot.style.minWidth = (list.length * 13 + 20) + 'px';  // 每類至少 13px，手機上可左右滑動
+  const longest = Math.max(...list.map(s => [...s.name].length), 2);
+  plot.style.height = (300 + longest * 14) + 'px';
+  if (!list.length) return;
+  const pos = css('--pos'), neg = css('--neg');
+  const o = baseOptions({ suffix: '%', zero: true });
+  o.interaction = { mode: 'nearest', axis: 'x', intersect: false };
+  o.scales.y.grace = '18%';
+  o.scales.y.ticks.callback = v => fmt(v, 0) + '%';
+  o.scales.x = {
+    grid: { display: false }, border: { color: css('--axis') },
+    ticks: { color: css('--ink'), autoSkip: false, maxRotation: 0, minRotation: 0, font: { size: 11, lineHeight: 1.05 } },
+  };
+  o.plugins.tooltip.callbacks = { title: c => list[c[0].dataIndex].name, label: c => ` ${SEC_LABEL[SEC_P]}：${sign(c.raw, 2, '%')}` };
+  draw('c-sec', {
+    type: 'bar',
+    data: { labels: list.map(s => [...s.name]), datasets: [{ data: list.map(s => s[SEC_P]),
+      backgroundColor: list.map(s => s[SEC_P] >= 0 ? pos : neg), borderRadius: 3, borderSkipped: false,
+      maxBarThickness: 22, categoryPercentage: 0.82, barPercentage: 0.9 }] },
+    options: o, plugins: [barValuePlugin],
+  });
+}
+
+const GROUP = { 'Rate Cuts Beneficiary': '降息受惠', 'Rate Hikes Beneficiary': '升息受惠', 'Defensive': '防禦' };
+
+function renderEtf() {
+  if (!ETF.length) return;
+  const rows = ETF.filter(r => num(r[ETF_COL]) != null).sort((a, b) => num(b[ETF_COL]) - num(a[ETF_COL]));
+  const pos = css('--pos'), neg = css('--neg');
+  const o = baseOptions({ suffix: '%', zero: true });
+  o.interaction = { mode: 'nearest', axis: 'x', intersect: false };
+  o.scales.y.grace = '15%';
+  o.scales.y.ticks.callback = v => fmt(v, 0) + '%';
+  o.scales.x = { grid: { display: false }, border: { color: css('--axis') },
+    ticks: { color: css('--ink'), autoSkip: false, maxRotation: 0, font: { size: 12, weight: '600' } } };
+  o.plugins.barValues = { flat: true };
+  o.plugins.tooltip.callbacks = {
+    title: c => `${rows[c[0].dataIndex][2]} · ${GROUP[rows[c[0].dataIndex][1]] || rows[c[0].dataIndex][1]}`,
+    label: c => ` ${sign(c.raw, 2, '%')}`,
+  };
+  draw('c-etf', {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r[2]),
+      datasets: [{ data: rows.map(r => num(r[ETF_COL])), backgroundColor: rows.map(r => num(r[ETF_COL]) >= 0 ? pos : neg),
+        borderRadius: 4, borderSkipped: false, maxBarThickness: 36, categoryPercentage: 0.8, barPercentage: 0.9 }],
+    },
+    options: o, plugins: [barValuePlugin],
+  });
+}
+
+function renderEtfTable() {
+  const rows = ETF.map(r => {
+    const p = num(r[3]), hi = num(r[4]);
+    return { t: r[2], g: GROUP[r[1]] || r[1], p, hi, date: r[5], days: num(r[6]), off: p && hi ? (p / hi - 1) * 100 : null };
+  }).filter(r => r.t).sort((a, b) => (b.off ?? -999) - (a.off ?? -999));
+  document.getElementById('etf-table').innerHTML =
+    `<thead><tr><th>代號</th><th>分類</th><th>現價</th><th>高點</th><th>距高點</th><th>高點日期</th><th>距今天數</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td><b>${esc(r.t)}</b></td><td class="tag">${esc(r.g)}</td><td>${fmt(r.p)}</td><td>${fmt(r.hi)}</td>
+      <td>${r.off == null ? '—' : sign(r.off, 1, '%')}</td><td>${esc(r.date || '—')}</td><td>${r.days ?? '—'}</td></tr>`).join('') +
+    '</tbody>';
+}
+
+function renderNotes(rows) {
+  const lines = rows.map(r => (r[0] || '').trim()).filter(Boolean);
+  const el = document.getElementById('note-gold');
+  if (!lines.length) { el.innerHTML = '<h3>S圖 判讀筆記</h3><p class="muted">目前沒有筆記。</p>'; return; }
+  const date = lines.find(l => /^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(l));
+  const body = lines.filter(l => l !== date);
+  const [title, ...items] = body;
+  el.innerHTML = `<h3>${esc(title)}</h3><ul>${items.map(l => {
+    const m = l.match(/^【(.+?)】(.*)$/);
+    return `<li>${m ? `<b>${esc(m[1])}</b>　${esc(m[2])}` : esc(l)}</li>`;
+  }).join('')}</ul>${date ? `<p class="date">${esc(date)}</p>` : ''}`;
+}
+
+function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSectors(); renderEtf(); }
+
+/* ---------- 啟動 ---------- */
+(async function init() {
+  // 上次選的區間（存在這個瀏覽器裡）
+  const savedRange = +(() => { try { return localStorage.getItem('stock-dashboard:range'); } catch { return 0; } })();
+  if ([21, 63, 126, 252].includes(savedRange)) RANGE = savedRange;
+  document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', +x.dataset.range === RANGE));
+  // 價格圖和偏離度圖的勾選框：與其他圖例共用同一份記錄（放在 'pa' 底下）
+  const paHid = HIDDEN.pa ||= new Set();
+  ['pa-close', 'pa-ema', 'pa-cat', 'pa-d10', 'pa-d20', 'pa-q'].forEach(id => {
+    const box = document.getElementById(id);
+    box.checked = !paHid.has(id);
+    box.addEventListener('change', () => { box.checked ? paHid.delete(id) : paHid.add(id); saveHidden(); renderPA(); });
+  });
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  const [s, f, e, n, m, c, sec] = await Promise.all(['stats', 'finviz', 'etf', 'notes', 'mr', 'cats', 'sectors'].map(load));
+  parseSectors(sec.rows);
+
+  MR = m.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null && num(r[3]) != null)
+    .map(r => {
+      const qh = num(r[6]), ql = num(r[7]);
+      return { date: r[0], close: num(r[1]), ema: num(r[3]), dist: num(r[5]), d20: num(r[8]),
+        qHi: qh == null ? null : qh * 100, qLo: ql == null ? null : ql * 100 };
+    })
+    .sort((a, b) => a.date < b.date ? -1 : 1);
+  CATS = c.rows.filter(r => DATE_RE.test(r[0]) && (r[1] || '').trim())
+    .map(r => ({ date: r[0], label: r[1].trim() }));
+
+  // 依標題找欄位，試算表插入或搬動欄位也不會讀錯
+  const sh = (s.rows[0] || []).map(h => (h || '').trim().toUpperCase());
+  const at = STAT_COLS.map(name => sh.indexOf(name.toUpperCase()));
+  STATS = s.rows.filter(r => DATE_RE.test(r[0])).map(r => [r[0], ...at.slice(1).map(j => j < 0 ? '' : r[j])]);
+  FINVIZ = f.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null);
+  ETF = e.rows.slice(1).filter(r => r[2]);
+
+  const status = document.getElementById('status');
+  const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
+  const allLive = [s, f, e, n, m, c, sec].every(x => x.live);
+  status.innerHTML = latest
+    ? `最新資料 ${latest}` + (allLive ? ' · 即時讀取自 Google 試算表' : ' · <span class="warn">無法連到 Google 試算表，顯示的是備份資料</span>')
+    : '<span class="warn">讀不到資料</span>';
+
+  renderAll(); renderEtfTable(); renderNotes(n.rows);
+
+  document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
+    RANGE = +b.dataset.range;
+    try { localStorage.setItem('stock-dashboard:range', RANGE); } catch {}
+    renderPA(); renderTimeCharts();
+  }));
+  document.querySelectorAll('#etf-period button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#etf-period button').forEach(x => x.classList.toggle('on', x === b));
+    ETF_COL = +b.dataset.col; renderEtf();
+  }));
+  [['#sec-level', 'level'], ['#sec-period', 'p']].forEach(([sel, key]) =>
+    document.querySelectorAll(sel + ' button').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b));
+      if (key === 'level') SEC_LEVEL = b.dataset.level; else SEC_P = b.dataset.p;
+      renderSectors();
+    })));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+})();
