@@ -123,7 +123,7 @@ function colors() {
   else main.applyOptions(S.style === 'candle'
     ? { upColor: up, downColor: dn, borderUpColor: up, borderDownColor: dn, wickUpColor: up, wickDownColor: dn }
     : { upColor: up, downColor: dn });
-  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: (b.close >= b.open ? up : dn) + '55' })) : []);
+  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: (b.close >= b.open ? up : dn) + 'b3' })) : []);  // b3 = 70% 不透明，在深色底上約暗 30%
 }
 function drawEmas() {
   emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];
