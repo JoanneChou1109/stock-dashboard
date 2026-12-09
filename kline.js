@@ -1,0 +1,218 @@
+// K 線圖分頁：QQQ、SPY、IWM 日線，美國線／K 線／收盤線，EMA、成交量、水平線
+// 資料來自 data/kline.json（由 scripts/update_kline.py 從 Yahoo Finance 抓）
+(async () => {
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f2 = v => v == null ? '—' : v.toFixed(2);
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
+
+let RAW;
+try { RAW = await (await fetch('data/kline.json?v=' + Date.now())).json(); }
+catch (e) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
+$('status').textContent = `最新資料 ${RAW._updated}`;
+const SYMS = ['QQQ', 'SPY', 'IWM'];
+
+let SYM, BARS = [], N = 0, CLOSES = [], OFF = 0, idx = new Map();
+function loadData(s) {
+  SYM = s;
+  const all = RAW[s].bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], vol: b[5] }));
+  CLOSES = all.map(b => b.close);              // 全部兩年拿來算 EMA（前一年當暖機）
+  OFF = Math.max(0, all.length - SHOW);
+  BARS = all.slice(OFF); N = BARS.length;
+  idx = new Map(BARS.map((b, i) => [b.time, i]));
+}
+
+const DEF = () => ({
+  emas: [{ p: 10, c: dark() ? '#ffffff' : '#191919', on: true }, { p: 20, c: '#4fa8d8', on: true },
+         { p: 50, c: '#e0609a', on: true }, { p: 200, c: '#c62828', on: true }],
+  up: '#4db8ff', dn: '#ff4f8b', style: 'bar', vol: true, log: false, linesBy: {},
+});
+const KEY = 'stock-dashboard:kline';
+let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !Array.isArray(S.emas) || S.emas.length !== 4) S = DEF();
+S.linesBy = S.linesBy || {};
+const LN = () => (S.linesBy[SYM] ||= []);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+function ema(p) {  // SMA 起始，之後標準 EMA
+  const out = new Array(CLOSES.length).fill(null); if (p < 1 || p > CLOSES.length) return out;
+  const k = 2 / (p + 1); let s = 0; for (let i = 0; i < p; i++) s += CLOSES[i]; let e = s / p; out[p - 1] = e;
+  for (let i = p; i < CLOSES.length; i++) { e = CLOSES[i] * k + e * (1 - k); out[i] = e; }
+  return out;
+}
+
+function header() {
+  const L = BARS[N - 1], P = BARS[N - 2], d = L.close - P.close, pct = d / P.close * 100;
+  $('last').textContent = f2(L.close);
+  $('chg').textContent = `${d >= 0 ? '+' : ''}${d.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)  ${L.time}`;
+  $('chg').className = 'kl-chg num ' + (d >= 0 ? 'up' : 'down');
+  $('nm').textContent = RAW[SYM].name + ' · 日線';
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === SYM)));
+}
+
+let start = (location.hash.slice(1) || '').toUpperCase();
+if (!RAW[start]) start = RAW[S.tab] ? S.tab : 'QQQ';
+loadData(start); header();
+
+if (!window.LightweightCharts) { $('load').textContent = '圖表程式庫載入失敗，請重新整理。'; return; }
+$('load').remove();
+const LC = LightweightCharts, wrap = $('kwrap');
+const theme = () => ({
+  layout: { background: { type: 'solid', color: css('--surface') }, textColor: css('--ink-2'),
+    fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: 12 },
+  grid: { vertLines: { color: css('--grid') }, horzLines: { color: css('--grid') } },
+  rightPriceScale: { borderColor: css('--axis') }, timeScale: { borderColor: css('--axis') },
+});
+const chart = LC.createChart($('chart'), {
+  autoSize: true, ...theme(),
+  rightPriceScale: { borderColor: css('--axis'), scaleMargins: { top: .1, bottom: .22 } },
+  timeScale: { borderColor: css('--axis'), rightOffset: 4, barSpacing: 6, minBarSpacing: 1 },
+  crosshair: { mode: LC.CrosshairMode.Normal },
+  localization: { dateFormat: 'yyyy-MM-dd' },
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => chart.applyOptions(theme()));
+
+let main = null, pls = [], emaS = [], emaV = [];
+const volS = chart.addHistogramSeries({ priceScaleId: 'v', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+chart.priceScale('v').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
+
+function colors() {
+  const up = S.up, dn = S.dn;
+  if (S.style === 'line') main.applyOptions({ color: up });
+  else main.applyOptions(S.style === 'candle'
+    ? { upColor: up, downColor: dn, borderUpColor: up, borderDownColor: dn, wickUpColor: up, wickDownColor: dn }
+    : { upColor: up, downColor: dn });
+  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: (b.close >= b.open ? up : dn) + '55' })) : []);
+}
+function drawEmas() {
+  emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];
+  S.emas.forEach(e => {
+    const v = ema(e.p).slice(OFF); emaV.push(v);
+    const s = chart.addLineSeries({ color: e.c, lineWidth: 1, visible: e.on, priceLineVisible: false, lastValueVisible: e.on, crosshairMarkerVisible: false });
+    s.setData(BARS.map((b, i) => v[i] == null ? { time: b.time } : { time: b.time, value: +v[i].toFixed(2) }));
+    emaS.push(s);
+  });
+}
+// 自訂美國線：線寬 1.5px
+function ohlcView() {
+  let D = null, O = null;
+  const r = { draw(t, pc) { if (!D) return; t.useMediaCoordinateSpace(({ context: c }) => {
+    const sp = D.barSpacing, half = Math.max(1.5, Math.min(sp * 0.42, 7)); c.lineWidth = O.lw; c.lineCap = 'butt';
+    for (let i = D.visibleRange.from; i < D.visibleRange.to; i++) {
+      const b = D.bars[i], d = b.originalData; if (d.close === undefined) continue;
+      const x = b.x, yo = pc(d.open), yh = pc(d.high), yl = pc(d.low), yc = pc(d.close);
+      if (yo == null || yh == null || yl == null || yc == null) continue;
+      c.strokeStyle = d.close >= d.open ? O.upColor : O.downColor; c.beginPath();
+      c.moveTo(x, yh); c.lineTo(x, yl); c.moveTo(x - half, yo); c.lineTo(x, yo); c.moveTo(x, yc); c.lineTo(x + half, yc); c.stroke();
+    } }); } };
+  return { renderer: () => r, update(d, o) { D = d; O = o; }, priceValueBuilder: d => [d.high, d.low, d.close],
+    isWhitespace: d => d.close === undefined,
+    defaultOptions: () => ({ ...LC.customSeriesDefaultOptions, upColor: '#26a69a', downColor: '#ef5350', lw: 1.5 }), destroy() {} };
+}
+function makeMain() {
+  if (main) chart.removeSeries(main); pls = [];
+  main = S.style === 'candle' ? chart.addCandlestickSeries({ priceLineVisible: true })
+    : S.style === 'line' ? chart.addLineSeries({ lineWidth: 1.5, priceLineVisible: true, crosshairMarkerRadius: 3 })
+    : chart.addCustomSeries(ohlcView(), { priceLineVisible: true, lastValueVisible: true });
+  main.setData(S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b));
+  colors();
+}
+makeMain(); drawEmas();
+
+// 圖例（左上）
+function legend(i) {
+  const b = BARS[i], ch = i > 0 ? (b.close - BARS[i - 1].close) / BARS[i - 1].close * 100 : 0;
+  let h = `<span class="num">${b.time}</span><span class="num">開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b></span>`;
+  S.emas.forEach((e, k) => { if (e.on) h += `<span class="num" style="color:${e.c}">EMA${e.p} ${f2(emaV[k][i])}</span>`; });
+  $('legend').innerHTML = h;
+}
+let hover = null;
+chart.subscribeCrosshairMove(p => {
+  const t = typeof p.time === 'string' ? p.time : null;
+  hover = t && idx.has(t) ? idx.get(t) : null; legend(hover ?? N - 1);
+});
+legend(N - 1);
+
+// 可視範圍：3 個月～1 年
+const ts = chart.timeScale();
+const setRange = n => ts.setVisibleLogicalRange({ from: N - n - .5, to: N - 1 + 4 });
+ts.subscribeVisibleLogicalRangeChange(r => {
+  if (!r) return; let { from, to } = r, fix = false;
+  if (to - from < MIN) { const c = (from + to) / 2; from = c - MIN / 2; to = c + MIN / 2; fix = true; }
+  if (to - from > N + 8) { from = -2; to = N + 6; fix = true; }
+  if (from < -6) { const s = -6 - from; from += s; to += s; fix = true; }
+  if (to > N + 20) { const s = to - (N + 20); from -= s; to -= s; fix = true; }
+  if (fix) requestAnimationFrame(() => ts.setVisibleLogicalRange({ from, to }));
+});
+setRange(126);
+
+// EMA 設定
+function emaUI() {
+  $('emas').innerHTML = S.emas.map((e, k) => `<label class="kl-ema"><input type="checkbox" data-k="${k}" data-f="on" ${e.on ? 'checked' : ''} aria-label="顯示 EMA ${e.p}"><input type="color" data-k="${k}" data-f="c" value="${e.c}" aria-label="EMA 顏色"><input type="number" min="2" max="300" data-k="${k}" data-f="p" value="${e.p}" aria-label="EMA 週期"></label>`).join('');
+}
+emaUI();
+$('emas').addEventListener('change', ev => {
+  const t = ev.target, k = +t.dataset.k, f = t.dataset.f; if (!f) return;
+  if (f === 'on') S.emas[k].on = t.checked;
+  if (f === 'c') S.emas[k].c = t.value;
+  if (f === 'p') { const v = Math.round(+t.value); if (!(v >= 2 && v <= 300)) { t.value = S.emas[k].p; return; } S.emas[k].p = v; }
+  drawEmas(); legend(hover ?? N - 1); save();
+});
+
+// 水平價位線（每檔各自記住）
+let drawing = false;
+function linesUI() {
+  pls.forEach(x => main.removePriceLine(x));
+  pls = LN().map(v => main.createPriceLine({ price: v, color: css('--cat'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
+  $('lines').innerHTML = LN().length
+    ? LN().map((v, i) => `<span class="num">${f2(v)}<button data-i="${i}" aria-label="刪除 ${f2(v)} 線">✕</button></span>`).join('')
+    : '<em>還沒有水平線。按「畫水平線」後點圖表上的價位。</em>';
+}
+linesUI();
+function setDraw(on) { drawing = on; wrap.classList.toggle('draw', on); $('drawBtn').setAttribute('aria-pressed', String(on)); }
+$('drawBtn').onclick = () => setDraw(!drawing);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setDraw(false); });
+chart.subscribeClick(p => {
+  if (!drawing || !p.point) return; const v = main.coordinateToPrice(p.point.y); if (v == null) return;
+  LN().push(Math.round(v * 100) / 100); linesUI(); save(); setDraw(false);
+});
+$('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
+
+// 樣式、顏色、對數、成交量
+const segUI = () => document.querySelectorAll('#styleSel button').forEach(b => b.classList.toggle('on', b.dataset.s === S.style));
+segUI();
+document.querySelectorAll('#styleSel button').forEach(b => b.onclick = () => {
+  if (S.style === b.dataset.s) return; S.style = b.dataset.s; segUI(); makeMain(); linesUI(); save();
+});
+$('upC').value = S.up; $('dnC').value = S.dn;
+$('upC').oninput = e => { S.up = e.target.value; colors(); save(); };
+$('dnC').oninput = e => { S.dn = e.target.value; colors(); save(); };
+const logUI = () => {
+  chart.priceScale('right').applyOptions({ mode: S.log ? LC.PriceScaleMode.Logarithmic : LC.PriceScaleMode.Normal });
+  $('logBtn').setAttribute('aria-pressed', String(!!S.log));
+};
+logUI();
+$('logBtn').onclick = () => { S.log = !S.log; logUI(); save(); };
+const volUI = () => $('vol').setAttribute('aria-pressed', String(S.vol));
+volUI();
+$('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };
+
+// 切換標的
+function go(s) {
+  if (!RAW[s] || s === SYM) return;
+  loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1); setRange(126);
+  history.replaceState(null, '', '#' + s.toLowerCase());
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
+$('tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const k = SYMS.indexOf(SYM), n = SYMS[(k + (e.key === 'ArrowRight' ? 1 : SYMS.length - 1)) % SYMS.length];
+  go(n); document.querySelector(`#tabs button[data-t=${n}]`).focus();
+});
+$('reset').onclick = () => {
+  const lines = S.linesBy; S = DEF(); S.linesBy = lines; S.tab = SYM;
+  segUI(); makeMain(); emaUI(); drawEmas(); linesUI(); $('upC').value = S.up; $('dnC').value = S.dn;
+  volUI(); logUI(); legend(N - 1); setRange(126); save();
+};
+})();

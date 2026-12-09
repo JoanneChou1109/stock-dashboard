@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K 線圖 · 美股日誌</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="title">
+      <h1>美股日誌</h1>
+      <span class="sub" id="status">讀取資料中…</span>
+    </div>
+    <nav class="pages" aria-label="分頁"><a href="./">總覽</a><a href="kline.html" aria-current="page">K 線圖</a></nav>
+  </div>
+</header>
+
+<main class="wrap kl">
+  <div class="kl-head">
+    <div class="kl-tabs" id="tabs" role="tablist" aria-label="標的"><button role="tab" data-t="QQQ">QQQ</button><button role="tab" data-t="SPY">SPY</button><button role="tab" data-t="IWM">IWM</button></div>
+    <div class="kl-nm" id="nm"></div>
+    <div><span class="kl-px num" id="last">—</span> <span class="kl-chg num" id="chg"></span></div>
+  </div>
+
+  <div class="kl-chart card" id="kwrap">
+    <div class="kl-legend" id="legend"></div>
+    <div class="kl-hint">點圖表放一條水平線 · Esc 取消</div>
+    <div class="kl-load" id="load">載入圖表中…</div>
+    <div id="chart"></div>
+  </div>
+
+  <section class="kl-ctl">
+    <div class="card">
+      <h2 class="kl-h">EMA 均線（勾選開關、點色塊換色、改數字換週期）</h2>
+      <div class="kl-emas" id="emas"></div>
+    </div>
+    <div class="card">
+      <h2 class="kl-h">工具</h2>
+      <div class="kl-row">
+        <span class="seg" id="styleSel" role="group" aria-label="圖表樣式"><button data-s="bar">美國線</button><button data-s="candle">K 線</button><button data-s="line">線</button></span>
+        <button class="kl-btn" id="drawBtn" aria-pressed="false">＋ 畫水平線</button>
+        <label class="kl-btn kl-clr">漲 <input type="color" id="upC" aria-label="上漲顏色"></label>
+        <label class="kl-btn kl-clr">跌 <input type="color" id="dnC" aria-label="下跌顏色"></label>
+        <button class="kl-btn" id="logBtn" aria-pressed="false">對數刻度</button>
+        <button class="kl-btn" id="vol" aria-pressed="true">成交量</button>
+        <button class="kl-btn" id="reset">還原預設</button>
+      </div>
+      <div class="kl-lines" id="lines"></div>
+    </div>
+  </section>
+  <p class="kl-foot">資料：Yahoo Finance 日線（未還原股息）。EMA 以兩年收盤價計算，起始值用 SMA。滾輪／雙指縮放、拖曳平移，範圍約 3 個月到 1 年。</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="kline.js"></script>
+</body>
+</html>

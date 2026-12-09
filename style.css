@@ -164,3 +164,46 @@ tr:last-child td { border-bottom: 0; }
 .seg button[hidden] { display: none; }
 .sw.box { width: 10px; height: 10px; border: 0; border-radius: 2px; }
 .lg-toggle:has(input:not(:checked)) .sw.box { background: var(--off) !important; }
+
+/* 頁首分頁 */
+.pages { display: inline-flex; gap: 4px; margin-left: auto; }
+.pages a { padding: 5px 12px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 14px; }
+.pages a:hover { color: var(--ink); background: var(--page); }
+.pages a[aria-current="page"] { color: var(--ink); background: var(--page); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
+
+/* K 線圖分頁 */
+.num { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kl-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 20px; margin: 18px 0 10px; }
+.kl-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+.kl-tabs button { border: 0; background: none; padding: 2px 12px 6px; font: 700 24px/1.1 inherit; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.kl-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.kl-nm { font-size: 13px; color: var(--ink-2); align-self: center; }
+.kl-px { font-size: 22px; font-weight: 600; }
+.kl-chg { font-size: 14px; }
+.kl-chg.up { color: var(--up); } .kl-chg.down { color: var(--down); }
+.kl-chart { position: relative; padding: 0; overflow: hidden; }
+#chart { height: clamp(380px, 62vh, 640px); }
+.kl-legend { position: absolute; left: 12px; top: 8px; z-index: 3; pointer-events: none; font-size: 12px; line-height: 1.6; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: calc(100% - 90px); }
+.kl-legend b { color: var(--ink); font-weight: 500; }
+.kl-chart.draw { cursor: crosshair; }
+.kl-hint { position: absolute; right: 70px; top: 8px; z-index: 3; font-size: 12px; color: var(--accent); display: none; }
+.kl-chart.draw .kl-hint { display: block; }
+.kl-load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); }
+.kl-ctl { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+.kl-h { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.kl-emas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.kl-ema { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; height: 44px; min-width: 0; }
+.kl-ema input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.kl-ema input[type=color] { width: 24px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
+.kl-ema input[type=number] { width: 100%; min-width: 0; height: 32px; background: var(--page); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 0 6px; font: 16px ui-monospace, monospace; }
+.kl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kl-btn { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.kl-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.kl-clr input { width: 22px; height: 22px; border: 0; padding: 0; background: none; cursor: pointer; }
+.kl-lines { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 13px; }
+.kl-lines span { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 2px 2px 10px; }
+.kl-lines button { border: 0; background: none; color: var(--ink-2); cursor: pointer; width: 28px; height: 28px; }
+.kl-lines em { color: var(--ink-2); font-style: normal; }
+.kl-foot { font-size: 12px; color: var(--ink-2); margin: 12px 0 28px; }
+@media (max-width: 1000px) { .kl-emas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .kl-ctl { grid-template-columns: minmax(0, 1fr); } .kl-tabs button { font-size: 20px; } }
