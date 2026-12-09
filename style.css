@@ -300,3 +300,6 @@ button.kl-cal-day { cursor: pointer; }
 /* 心得：代號一欄、內容一欄，換行時內容對齊在代號右邊 */
 .kl-cal-note p.nt { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: start; }
 .kl-cal-note p.nt .sym { margin: 4px 0 0; }
+/* 月曆：滑過只是淡淡提示，選中的那天才是橘底橘框 */
+.kl-cal-day.has:hover { background: var(--surface); border-color: var(--border); }
+.kl-cal-day.on, .kl-cal-day.on:hover { background: rgba(240,160,32,.14); border-color: #f0a020; font-weight: 700; }

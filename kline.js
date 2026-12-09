@@ -274,14 +274,21 @@ $('chart').addEventListener('mousemove', e => {
 $('chart').addEventListener('click', e => { const i = lineAt(e); if (i < 0) return; LN().splice(i, 1); linesUI(); save(); $('chart').style.cursor = ''; $('chart').title = ''; });
 $('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
 
-// 月曆：K 線圖下方，有心得的日子有橘點；游標移過去顯示心得，K 線那天出現垂直虛線
+// 月曆：K 線圖下方，有心得（橘點）或備註（白點）的日子可以點；
+// 預設選在最近有心得的那天，點了別的日子才換；選中的那天在 K 線上有垂直虛線
 const today = new Date();
-let CAL = { y: today.getFullYear(), m: today.getMonth() };  // 從這個月開始
+let CAL = { y: today.getFullYear(), m: today.getMonth() };
+let SEL = null;  // 目前選中的日期
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const TODAY = ymd(today.getFullYear(), today.getMonth(), today.getDate());
 // 這一天所有代號的心得（不管目前看哪一檔），QQQ、SPY、IWM 排前面
 const notesOn = ds => Object.keys(NOTES).sort((a, b) => ((SYMS.indexOf(a) + 1) || 99) - ((SYMS.indexOf(b) + 1) || 99))
   .filter(k => NOTES[k].has(ds)).map(k => [k, NOTES[k].get(ds)]);
+const hasMark = ds => notesOn(ds).length > 0 || EVENTS.has(ds);
+function latestNote() {
+  const ds = Object.values(NOTES).flatMap(m => [...m.keys()]).sort();
+  return ds.length ? ds[ds.length - 1] : ([...EVENTS.keys()].sort().pop() || null);
+}
 function calUI() {
   const { y, m } = CAL, first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
   $('calTitle').textContent = `${y} 年 ${m + 1} 月`;
@@ -289,58 +296,54 @@ function calUI() {
   for (let i = 0; i < first; i++) h += '<span></span>';
   for (let d = 1; d <= days; d++) {
     const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = notesOn(ds).length > 0, ev = EVENTS.has(ds);
-    const cls = ['kl-cal-day', (note || ev) && 'has', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
+    const cls = ['kl-cal-day', (note || ev) && 'has', ds === SEL && 'on', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
     h += note || ev
-      ? `<button class="${cls}" data-d="${ds}" aria-label="${ds}${note ? ' 心得' : ''}${ev ? ' 備註' : ''}">${d}<span class="dots">${note ? '<i class="n"></i>' : ''}${ev ? '<i class="e"></i>' : ''}</span></button>`
+      ? `<button class="${cls}" data-d="${ds}" aria-pressed="${ds === SEL}" aria-label="${ds}${note ? ' 心得' : ''}${ev ? ' 備註' : ''}">${d}<span class="dots">${note ? '<i class="n"></i>' : ''}${ev ? '<i class="e"></i>' : ''}</span></button>`
       : `<span class="${cls}">${d}</span>`;
   }
   $('calGrid').innerHTML = h;
-  hideCal();
+  notePanel(); placeVline();
 }
-function markDay(ds) {  // K 線上標出那一天（不在畫面上就把圖移過去）
-  const i = idx.get(ds); if (i == null) return;
-  let x = ts.timeToCoordinate(ds);
-  if (x == null) {
-    const r = ts.getVisibleLogicalRange(), w = r ? r.to - r.from : 126;
-    ts.setVisibleLogicalRange({ from: i - w / 2, to: i + w / 2 }); x = ts.timeToCoordinate(ds);
-  }
-  if (x == null) return;
-  const vl = $('vline'); vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
-  legend(i);
-}
-let calOn = null;
-function showCal(btn) {
-  calOn = btn; const ds = btn.dataset.d, pop = $('calPop');
-  pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds;
-  pop.append(b);
+function notePanel() {
+  const pop = $('calPop'), ds = SEL;
+  if (!ds) { pop.innerHTML = '<p class="hint">點月曆上有點的日子，這裡會顯示那天的心得（橘點）或備註（白點）。</p>'; return; }
+  pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds; pop.append(b);
   if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
   notesOn(ds).forEach(([k, t]) => {  // 每一檔的心得都列出來，前面標代號
-    const p = document.createElement('p'), tag = document.createElement('span');
-    const tx = document.createElement('span');
+    const p = document.createElement('p'), tag = document.createElement('span'), tx = document.createElement('span');
     p.className = 'nt'; tag.className = 'sym'; tag.textContent = k; tx.textContent = t; p.append(tag, tx); pop.append(p);
-  }); pop.classList.add('show');
-  $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
-  markDay(ds);
+  });
 }
-function calHint() {
-  const pop = $('calPop'); pop.classList.remove('show');
-  pop.innerHTML = '<p class="hint">游標移到有點的日子，這裡會顯示那天的心得（橘點）或備註（白點）。</p>';
+function placeVline() {  // 選中那天的垂直虛線；那天不在畫面上就先藏起來
+  const vl = $('vline'), x = SEL && idx.has(SEL) ? ts.timeToCoordinate(SEL) : null;
+  if (x == null) { vl.hidden = true; return; }
+  vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
 }
-function hideCal() {
-  calOn = null; calHint(); $('vline').hidden = true;
-  $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on'));
-  if (hover == null) legend(N - 1);
+function showDay(ds) {  // 點了某天：圖上看不到那天就把圖移過去
+  const i = idx.get(ds);
+  if (i != null && ts.timeToCoordinate(ds) == null) {
+    const r = ts.getVisibleLogicalRange(), w = r ? r.to - r.from : 126;
+    ts.setVisibleLogicalRange({ from: i - w / 2, to: i + w / 2 });
+  }
+  if (i != null) legend(i);
+  requestAnimationFrame(placeVline);
 }
-$('calGrid').addEventListener('mouseover', e => { const b = e.target.closest('.has'); if (b && b !== calOn) showCal(b); });
-$('calGrid').addEventListener('mouseout', e => { const b = e.target.closest('.has'); if (b && !b.contains(e.relatedTarget)) hideCal(); });
-$('calGrid').addEventListener('focusin', e => { const b = e.target.closest('.has'); if (b) showCal(b); });
-$('calGrid').addEventListener('focusout', hideCal);
-$('calGrid').addEventListener('click', e => { const b = e.target.closest('.has'); if (!b) return; e.stopPropagation(); b === calOn ? hideCal() : showCal(b); });
-document.addEventListener('click', e => { if (calOn && !e.target.closest('.kl-cal-row')) hideCal(); });
+$('calGrid').addEventListener('click', e => {
+  const b = e.target.closest('.has'); if (!b) return;
+  SEL = b.dataset.d; calUI(); showDay(SEL);
+});
 $('calPrev').onclick = () => { CAL = CAL.m ? { y: CAL.y, m: CAL.m - 1 } : { y: CAL.y - 1, m: 11 }; calUI(); };
 $('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : { y: CAL.y + 1, m: 0 }; calUI(); };
+ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeVline));
+new ResizeObserver(() => requestAnimationFrame(placeVline)).observe($('chart'));
 
-function notesUI() { calUI(); }  // 心得和備註都顯示在月曆上
+function notesUI() {  // 心得和備註都顯示在月曆上
+  if (!SEL || !hasMark(SEL)) {  // 第一次（或選的那天已被刪掉）：選最近有心得的那天，月曆翻到那個月
+    SEL = latestNote();
+    if (SEL) CAL = { y: +SEL.slice(0, 4), m: +SEL.slice(5, 7) - 1 };
+  }
+  calUI();
+}
 notesUI();
 
 // 樣式、顏色、對數、成交量
