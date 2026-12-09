@@ -98,7 +98,7 @@ function ema(p) {  // SMA 起始，之後標準 EMA
 function header() {
   const L = BARS[N - 1], P = BARS[N - 2], d = L.close - P.close, pct = d / P.close * 100;
   $('last').textContent = f2(L.close);
-  $('chg').textContent = `${d >= 0 ? '+' : ''}${d.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)  ${L.time}`;
+  $('chg').textContent = `${d >= 0 ? '+' : ''}${d.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
   $('chg').className = 'kl-chg num ' + (d >= 0 ? 'up' : 'down');
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === SYM)));
 }
