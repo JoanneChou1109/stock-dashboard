@@ -311,3 +311,8 @@ button.kl-cal-day { cursor: pointer; }
 .kl-ev[hidden] { display: none; }
 .kl-evtip { position: absolute; bottom: 22px; z-index: 6; padding: 4px 10px; border-radius: 6px; background: #555; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .kl-evtip[hidden] { display: none; }
+/* 頁首（nav bar）矮一點 */
+.top-inner { padding-top: 8px; padding-bottom: 8px; min-height: 50px; box-sizing: border-box; }
+.top h1 { font-size: 18px; }
+.top .range button { padding: 3px 11px; }
+.pages a { padding: 3px 11px; }
