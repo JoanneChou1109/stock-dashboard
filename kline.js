@@ -3,6 +3,7 @@
 (async () => {
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .7).toString(16).padStart(2, '0')).join('');
 const f2 = v => v == null ? '—' : v.toFixed(2);
 const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
 
@@ -72,14 +73,17 @@ function loadData(s) {
 }
 
 const DEF = () => ({
-  emas: [{ p: 10, c: '#ffffff', on: true }, { p: 20, c: '#4fa8d8', on: true },
-         { p: 50, c: '#e0609a', on: true }, { p: 200, c: '#c62828', on: true }],
-  up: '#4db8ff', dn: '#ff4f8b', style: 'bar', vol: true, log: false, linesBy: {},
+  emas: [{ p: 10, c: '#222222', on: true }, { p: 20, c: '#e08a00', on: true },
+         { p: 50, c: '#7b3fbf', on: true }, { p: 200, c: '#c62828', on: true }],
+  up: '#1565c0', dn: '#c2185b', style: 'bar', vol: true, log: false, linesBy: {},
 });
 const KEY = 'stock-dashboard:kline';
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !Array.isArray(S.emas) || S.emas.length !== 4) S = DEF();
-if (S.emas[0].c === '#191919') S.emas[0].c = '#ffffff';  // 改成深色底後，黑色均線看不到
+// 圖改回淺色底：還在用舊深色底預設色的，換成在白底上看得清楚的顏色
+{ const D = DEF(), OLD = { '#ffffff': 0, '#191919': 0, '#4fa8d8': 1, '#e0609a': 2 };
+  S.emas.forEach((e, i) => { if (OLD[e.c] === i) e.c = D.emas[i].c; });
+  if (S.up === '#4db8ff') S.up = D.up; if (S.dn === '#ff4f8b') S.dn = D.dn; }
 S.linesBy = S.linesBy || {};
 const LN = () => (S.linesBy[SYM] ||= []);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -131,7 +135,7 @@ function colors() {
   else main.applyOptions(S.style === 'candle'
     ? { upColor: up, downColor: dn, borderUpColor: up, borderDownColor: dn, wickUpColor: up, wickDownColor: dn }
     : { upColor: up, downColor: dn });
-  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: (b.close >= b.open ? up : dn) + 'b3' })) : []);  // b3 = 70% 不透明，在深色底上約暗 30%
+  volS.setData(S.vol ? BARS.map(b => ({ time: b.time, value: b.vol, color: dark(b.close >= b.open ? up : dn) })) : []);  // 成交量比 K 線暗 30%
 }
 function drawEmas() {
   emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];

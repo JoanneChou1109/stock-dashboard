@@ -214,8 +214,8 @@ tr:last-child td { border-bottom: 0; }
 .kl-logq { position: absolute; right: 6px; bottom: 34px; z-index: 4; height: 26px; min-width: 42px; padding: 0 8px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); color: var(--ink-2); font: 500 12px ui-monospace, monospace; cursor: pointer; }
 .kl-logq[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 /* K 線圖本身固定深色，頁面其他部分跟著網站 */
-.kl-chart { --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #2a2a2a; --axis: #474747; --accent: #338ced; --border: rgba(255,255,255,.10);
-  background: var(--surface); color: var(--ink); color-scheme: dark; }
+.kl-chart { --surface: #ffffff; --ink: #1f1f1f; --ink-2: #6b6b6b; --grid: #f0f0f0; --axis: #d6d6d6; --accent: #1a73e8; --border: rgba(0,0,0,.10);
+  background: var(--surface); color: var(--ink); color-scheme: light; }
 /* 均線與工具：跳出視窗 */
 .kl-dlg { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--page); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .kl-dlg::backdrop { background: rgba(0,0,0,.45); }
@@ -245,12 +245,12 @@ tr:last-child td { border-bottom: 0; }
 .top-inner .range { margin-left: auto; }
 .range + .pages { margin-left: 0; }
 /* 指到心得時，那天的垂直虛線 */
-.kl-vline { position: absolute; top: 0; width: 0; border-left: 1px dashed rgba(240, 160, 32, .85); z-index: 3; pointer-events: none; }
+.kl-vline { position: absolute; top: 0; width: 0; border-left: 1px dashed rgba(214, 125, 0, .9); z-index: 3; pointer-events: none; }
 .kl-vline[hidden] { display: none; }
 /* 圖上的均線開關 */
 .kl-lg { pointer-events: auto; border: 0; background: none; padding: 0 2px; margin: 0; font-size: 12px; line-height: 1.6; color: var(--c); cursor: pointer; border-radius: 4px; }
-.kl-lg:hover { background: rgba(255,255,255,.08); }
-.kl-lg.off { color: #5c5c5c; }
+.kl-lg:hover { background: rgba(0,0,0,.06); }
+.kl-lg.off { color: #b5b5b5; }
 .kl-lg.off .v { display: none; }
 .kl-lg:focus-visible { outline: 1px solid var(--c); }
 .sub .dim { color: var(--ink-2); opacity: .7; }
