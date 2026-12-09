@@ -297,3 +297,6 @@ button.kl-cal-day { cursor: pointer; }
 #lgBar { min-width: 0; white-space: normal; }
 /* 畫線提示：移到圖的左下角（時間軸上方），不和右上的均線數值重疊 */
 .kl-hint { right: auto; top: auto; left: 52px; bottom: 40px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.92); border: 1px solid var(--accent); font-weight: 600; }
+/* 心得：代號一欄、內容一欄，換行時內容對齊在代號右邊 */
+.kl-cal-note p.nt { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: start; }
+.kl-cal-note p.nt .sym { margin: 4px 0 0; }

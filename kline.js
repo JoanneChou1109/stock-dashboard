@@ -316,7 +316,8 @@ function showCal(btn) {
   if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
   notesOn(ds).forEach(([k, t]) => {  // 每一檔的心得都列出來，前面標代號
     const p = document.createElement('p'), tag = document.createElement('span');
-    tag.className = 'sym'; tag.textContent = k; p.append(tag, t); pop.append(p);
+    const tx = document.createElement('span');
+    p.className = 'nt'; tag.className = 'sym'; tag.textContent = k; tx.textContent = t; p.append(tag, tx); pop.append(p);
   }); pop.classList.add('show');
   $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
   markDay(ds);
