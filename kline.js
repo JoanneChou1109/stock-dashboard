@@ -158,8 +158,11 @@ function ohlcView() {
       const b = D.bars[i], d = b.originalData; if (d.close === undefined) continue;
       const x = b.x, yo = pc(d.open), yh = pc(d.high), yl = pc(d.low), yc = pc(d.close);
       if (yo == null || yh == null || yl == null || yc == null) continue;
-      c.strokeStyle = d.close >= d.open ? O.upColor : O.downColor; c.beginPath();
-      c.moveTo(x, yh); c.lineTo(x, yl); c.moveTo(x - half, yo); c.lineTo(x, yo); c.moveTo(x, yc); c.lineTo(x + half, yc); c.stroke();
+      c.strokeStyle = d.close >= d.open ? O.upColor : O.downColor;
+      c.lineWidth = O.lw; c.beginPath();
+      c.moveTo(x, yh); c.lineTo(x, yl); c.moveTo(x - half, yo); c.lineTo(x, yo); c.stroke();
+      c.lineWidth = O.lw * 2; c.beginPath();  // 收盤那一橫畫粗一點
+      c.moveTo(x - O.lw / 2, yc); c.lineTo(x + half + O.lw / 2, yc); c.stroke();
     } }); } };
   return { renderer: () => r, update(d, o) { D = d; O = o; }, priceValueBuilder: d => [d.high, d.low, d.close],
     isWhitespace: d => d.close === undefined,
