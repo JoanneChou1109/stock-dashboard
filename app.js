@@ -533,7 +533,7 @@ function renderSectors() {
   const per = mode === 'flat' ? 0 : mode === 'rot' ? 8 : 13;  // 每項至少幾 px；太窄時可左右滑動
   plot.style.minWidth = per && SEC_LEVEL === 'etfAll' || mode === 'stack' ? (list.length * per + 20) + 'px' : '';
   const longest = Math.max(...list.map(s => [...s.name].length), 2);
-  plot.style.height = mode === 'flat' ? '360px' : mode === 'rot' ? (300 + longest * 7) + 'px' : (300 + longest * 14) + 'px';
+  plot.style.height = mode === 'flat' ? '360px' : mode === 'rot' ? Math.round((300 + longest * 7) * 1.5) + 'px' : (300 + longest * 14) + 'px';
   if (!list.length) { if (charts['c-sec']) { charts['c-sec'].destroy(); delete charts['c-sec']; } return; }
   const pos = css('--pos'), neg = css('--neg');
   const o = baseOptions({ suffix: '%', zero: true });
