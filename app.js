@@ -52,17 +52,20 @@ async function fetchText(url, ms = 8000) {
   } finally { clearTimeout(timer); }
 }
 
-async function load(key) {
-  const s = SOURCES[key];
-  // 試算表偶爾回應慢：失敗先再試一次（等久一點），還不行才用備份
+// 讀試算表（失敗先重試一次，等久一點）；讀不到回傳 null
+async function loadLive(key) {
   for (const ms of [8000, 15000]) {
-    try { return { rows: parseCSV(await fetchText(liveUrl(s), ms)), live: true }; } catch (e) {}
+    try { return parseCSV(await fetchText(liveUrl(SOURCES[key]), ms)); } catch (e) {}
   }
-  {
-    try { return { rows: parseCSV(await fetchText(s.local)), live: false }; }
-    catch (e2) { return { rows: [], live: false, failed: true }; }
-  }
+  return null;
 }
+async function loadLocal(key) {
+  try { return parseCSV(await fetchText(SOURCES[key].local)); } catch (e) { return []; }
+}
+// 上次讀到的試算表資料存在瀏覽器裡，下次打開先秒開，再背景更新
+const CACHE_KEY = 'stock-dashboard:cache';
+const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { return {}; } };
+const writeCache = c => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) {} };
 
 /* ---------- 狀態 ---------- */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -592,35 +595,38 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     box.addEventListener('change', () => { box.checked ? paHid.delete(id) : paHid.add(id); saveHidden(); renderPA(); });
   });
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  const [s, f, e, n, m, c, sec, ea] = await Promise.all(['stats', 'finviz', 'etf', 'notes', 'mr', 'cats', 'sectors', 'etfAll'].map(load));
-  parseSectors(sec.rows);
-  SEC.etf = parseEtfRows(e.rows);
-  SEC.etfAll = parseEtfRows(ea.rows);
+  const KEYS = ['stats', 'finviz', 'etf', 'notes', 'mr', 'cats', 'sectors', 'etfAll'];
+  // 把八個分頁的資料畫出來；mode：quick＝先用暫存秒開、live＝最新、partial＝有分頁讀不到
+  function apply(D, mode) {
+    const [s, f, e, n, m, c, sec, ea] = KEYS.map(k => ({ rows: D[k] || [] }));
+    parseSectors(sec.rows);
+    SEC.etf = parseEtfRows(e.rows);
+    SEC.etfAll = parseEtfRows(ea.rows);
 
-  MR = m.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null && num(r[3]) != null)
-    .map(r => {
-      const qh = num(r[6]), ql = num(r[7]);
-      return { date: r[0], close: num(r[1]), ema: num(r[3]), dist: num(r[5]), d20: num(r[8]),
-        qHi: qh == null ? null : qh * 100, qLo: ql == null ? null : ql * 100 };
-    })
-    .sort((a, b) => a.date < b.date ? -1 : 1);
-  CATS = c.rows.filter(r => DATE_RE.test(r[0]) && (r[1] || '').trim())
-    .map(r => ({ date: r[0], label: r[1].trim() }));
+    MR = m.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null && num(r[3]) != null)
+      .map(r => {
+        const qh = num(r[6]), ql = num(r[7]);
+        return { date: r[0], close: num(r[1]), ema: num(r[3]), dist: num(r[5]), d20: num(r[8]),
+          qHi: qh == null ? null : qh * 100, qLo: ql == null ? null : ql * 100 };
+      })
+      .sort((a, b) => a.date < b.date ? -1 : 1);
+    CATS = c.rows.filter(r => DATE_RE.test(r[0]) && (r[1] || '').trim())
+      .map(r => ({ date: r[0], label: r[1].trim() }));
 
-  // 依標題找欄位，試算表插入或搬動欄位也不會讀錯
-  const sh = (s.rows[0] || []).map(h => (h || '').trim().toUpperCase());
-  const at = STAT_COLS.map(name => sh.indexOf(name.toUpperCase()));
-  STATS = s.rows.filter(r => DATE_RE.test(r[0])).map(r => [r[0], ...at.slice(1).map(j => j < 0 ? '' : r[j])]);
-  FINVIZ = f.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null);
+    // 依標題找欄位，試算表插入或搬動欄位也不會讀錯
+    const sh = (s.rows[0] || []).map(h => (h || '').trim().toUpperCase());
+    const at = STAT_COLS.map(name => sh.indexOf(name.toUpperCase()));
+    STATS = s.rows.filter(r => DATE_RE.test(r[0])).map(r => [r[0], ...at.slice(1).map(j => j < 0 ? '' : r[j])]);
+    FINVIZ = f.rows.filter(r => DATE_RE.test(r[0]) && num(r[1]) != null);
 
-  const status = document.getElementById('status');
-  const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
-  const allLive = [s, f, e, n, m, c, sec, ea].every(x => x.live);
-  status.innerHTML = latest
-    ? `最新資料 ${latest}` + (allLive ? '' : ' · <span class="warn">無法連到 Google 試算表，顯示的是備份資料</span>')
-    : '<span class="warn">讀不到資料</span>';
+    const status = document.getElementById('status');
+    const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
+    status.innerHTML = !latest ? (mode === 'quick' ? '讀取資料中…' : '<span class="warn">讀不到資料</span>')
+      : `最新資料 ${latest}` + (mode === 'quick' ? ' · <span class="dim">更新中…</span>'
+        : mode === 'partial' ? ' · <span class="warn">無法連到 Google 試算表，部分是備份資料</span>' : '');
 
-  renderAll(); renderNotes(n.rows);
+    renderAll(); renderNotes(n.rows);
+  }
 
   document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
@@ -632,4 +638,23 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
   document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.addEventListener('click', () => { SEC_LEVEL = b.dataset.level; renderSectors(); }));
   document.querySelectorAll('#sec-period [data-p]').forEach(b => b.addEventListener('click', () => { SEC_P = b.dataset.p; renderSectors(); }));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+
+  // 1) 先秒開：用上次暫存的資料；第一次來沒有暫存，就用網站附的備份檔
+  const cache = readCache();
+  const quick = {};
+  await Promise.all(KEYS.map(async k => { quick[k] = cache[k] || await loadLocal(k); }));
+  apply(quick, 'quick');
+  // 2) 背景讀最新的試算表，讀到後再畫一次（資料沒變就只更新狀態文字）
+  const live = await Promise.all(KEYS.map(loadLive));
+  const fresh = {}; let missing = false;
+  KEYS.forEach((k, i) => { if (live[i]) fresh[k] = live[i]; else { fresh[k] = quick[k]; missing = true; } });
+  writeCache(Object.fromEntries(KEYS.filter((k, i) => live[i]).map(k => [k, fresh[k]]).concat(
+    KEYS.filter((k, i) => !live[i] && cache[k]).map(k => [k, cache[k]]))));
+  const changed = KEYS.some(k => JSON.stringify(fresh[k]) !== JSON.stringify(quick[k]));
+  if (changed) apply(fresh, missing ? 'partial' : 'live');
+  else {
+    const latest = STATS.length ? STATS[STATS.length - 1][0] : null;
+    document.getElementById('status').innerHTML = latest ? `最新資料 ${latest}` +
+      (missing ? ' · <span class="warn">無法連到 Google 試算表，部分是備份資料</span>' : '') : '<span class="warn">讀不到資料</span>';
+  }
 })();
