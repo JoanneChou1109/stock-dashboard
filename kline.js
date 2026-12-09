@@ -133,6 +133,7 @@ function drawEmas() {
     s.setData(BARS.map((b, i) => v[i] == null ? { time: b.time } : { time: b.time, value: +v[i].toFixed(2) }));
     emaS.push(s);
   });
+  buildLegend();
 }
 // 自訂美國線：線寬 1.5px
 function ohlcView() {
@@ -163,13 +164,21 @@ function makeMain() {
 }
 makeMain(); drawEmas();
 
-// 圖例（左上）
+// 圖例（左上）：日期與開高低收；均線可以直接點來開關（關掉的變灰）
+function buildLegend() {
+  $('legend').innerHTML = '<span class="num" id="lgBar"></span>' + S.emas.map((e, k) =>
+    `<button class="kl-lg num${e.on ? '' : ' off'}" data-k="${k}" style="--c:${e.c}" aria-pressed="${e.on}" title="${e.on ? '隱藏' : '顯示'} EMA${e.p}">EMA${e.p} <span class="v"></span></button>`).join('');
+}
 function legend(i) {
   const b = BARS[i], ch = i > 0 ? (b.close - BARS[i - 1].close) / BARS[i - 1].close * 100 : 0;
-  let h = `<span class="num">${b.time}</span><span class="num">開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b></span>`;
-  S.emas.forEach((e, k) => { if (e.on) h += `<span class="num" style="color:${e.c}">EMA${e.p} ${f2(emaV[k][i])}</span>`; });
-  $('legend').innerHTML = h;
+  $('lgBar').innerHTML = `${b.time}　開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b>`;
+  $('legend').querySelectorAll('.kl-lg').forEach(el => { el.querySelector('.v').textContent = f2(emaV[+el.dataset.k][i]); });
 }
+$('legend').addEventListener('click', e => {
+  const el = e.target.closest('.kl-lg'); if (!el) return;
+  const k = +el.dataset.k; S.emas[k].on = !S.emas[k].on;
+  drawEmas(); emaUI(); legend(hover ?? N - 1); save();
+});
 let hover = null;
 chart.subscribeCrosshairMove(p => {
   const t = typeof p.time === 'string' ? p.time : null;
