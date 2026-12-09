@@ -266,12 +266,15 @@ tr:last-child td { border-bottom: 0; }
 .kl-cal-day.we, .kl-cal-wd.we { color: var(--ink-2); }
 .kl-cal-day.today { border-color: var(--accent); font-weight: 700; }
 button.kl-cal-day { cursor: pointer; }
-.kl-cal-day i { position: absolute; left: 50%; bottom: 7px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #f0a020; }
+.kl-cal-day .dots { position: absolute; left: 0; right: 0; bottom: 7px; display: flex; justify-content: center; gap: 4px; }
+.kl-cal-day .dots i { width: 7px; height: 7px; border-radius: 50%; background: #f0a020; }
+.kl-cal-day .dots i.e { background: #fff; box-shadow: 0 0 0 1px #9c9c9c; }
+.kl-cal-note p.ev { color: var(--ink); font-weight: 600; margin-bottom: 6px; }
 .kl-cal-day.has:hover, .kl-cal-day.on { background: var(--surface); border-color: #f0a020; }
 .kl-cal-row { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: stretch; }
 .kl-cal-row .kl-cal { margin-top: 0; max-width: none; }
-.kl-cal-note { padding: 18px 20px; border-radius: 12px; background: #191919; color: #efefef; font-size: 15px; line-height: 1.7; overflow: auto; }
-.kl-cal-note b { display: block; font: 600 13px ui-monospace, monospace; color: #f0a020; margin-bottom: 8px; }
+.kl-cal-note { padding: 18px 20px; border-radius: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); font-size: 15px; line-height: 1.7; overflow: auto; }
+.kl-cal-note b { display: block; font: 600 13px ui-monospace, monospace; color: #c47d00; margin-bottom: 8px; }
 .kl-cal-note p { margin: 0; white-space: pre-wrap; }
-.kl-cal-note .hint { color: #9c9c9c; font-size: 14px; }
+.kl-cal-note .hint { color: var(--ink-2); font-size: 14px; }
 @media (max-width: 760px) { .kl-cal-row { grid-template-columns: 1fr; } .kl-cal-note { min-height: 90px; } }

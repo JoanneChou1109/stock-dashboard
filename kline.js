@@ -250,10 +250,10 @@ function calUI() {
   let h = '日一二三四五六'.split('').map((w, i) => `<span class="kl-cal-wd${i % 6 ? '' : ' we'}">${w}</span>`).join('');
   for (let i = 0; i < first; i++) h += '<span></span>';
   for (let d = 1; d <= days; d++) {
-    const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = NOTES[SYM]?.has(ds);
-    const cls = ['kl-cal-day', note && 'has', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
-    h += note
-      ? `<button class="${cls}" data-d="${ds}" aria-label="${ds} 心得">${d}<i></i></button>`
+    const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = NOTES[SYM]?.has(ds), ev = EVENTS.has(ds);
+    const cls = ['kl-cal-day', (note || ev) && 'has', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
+    h += note || ev
+      ? `<button class="${cls}" data-d="${ds}" aria-label="${ds}${note ? ' 心得' : ''}${ev ? ' 備註' : ''}">${d}<span class="dots">${note ? '<i class="n"></i>' : ''}${ev ? '<i class="e"></i>' : ''}</span></button>`
       : `<span class="${cls}">${d}</span>`;
   }
   $('calGrid').innerHTML = h;
@@ -274,14 +274,15 @@ let calOn = null;
 function showCal(btn) {
   calOn = btn; const ds = btn.dataset.d, pop = $('calPop');
   pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds;
-  const p = document.createElement('p'); p.textContent = NOTES[SYM].get(ds);
-  pop.append(b, p); pop.classList.add('show');
+  pop.append(b);
+  if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
+  if (NOTES[SYM]?.has(ds)) { const p = document.createElement('p'); p.textContent = NOTES[SYM].get(ds); pop.append(p); } pop.classList.add('show');
   $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
   markDay(ds);
 }
 function calHint() {
   const pop = $('calPop'); pop.classList.remove('show');
-  pop.innerHTML = '<p class="hint">游標移到有橘點的日子，這裡會顯示那天的心得。</p>';
+  pop.innerHTML = '<p class="hint">游標移到有點的日子，這裡會顯示那天的心得（橘點）或備註（白點）。</p>';
 }
 function hideCal() {
   calOn = null; calHint(); $('vline').hidden = true;
@@ -297,73 +298,7 @@ document.addEventListener('click', e => { if (calOn && !e.target.closest('.kl-ca
 $('calPrev').onclick = () => { CAL = CAL.m ? { y: CAL.y, m: CAL.m - 1 } : { y: CAL.y - 1, m: 11 }; calUI(); };
 $('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : { y: CAL.y + 1, m: 0 }; calUI(); };
 
-// 心得：圖下方一條細帶，有心得的日子放一個小點；游標移到帶子上會顯示最近那天的心得（手機點一下）
-const tip = $('tip'), strip = $('notes');
-let tipDot = null;
-function showTip(dot) {
-  if (tipDot === dot && !tip.hidden) return;
-  strip.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
-  dot.classList.add('on'); tipDot = dot;
-  const d = dot.dataset.d, note = NOTES[SYM]?.get(d), ev = EVENTS.get(d);
-  tip.innerHTML = ''; const h = document.createElement('b'); h.textContent = d; tip.append(h);
-  if (ev) { const p = document.createElement('p'); p.className = 'ev'; p.textContent = '備註：' + ev; tip.append(p); }
-  if (note) { const p = document.createElement('p'); p.textContent = note; tip.append(p); }
-  const x = parseFloat(dot.style.left), plotW = wrap.clientWidth - chart.priceScale('right').width();
-  // 垂直虛線標出那一天
-  const vl = $('vline'); vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
-  const i = idx.get(dot.dataset.d); if (i != null) legend(i);
-  // 字卡放在那天的左邊或右邊（哪邊空間大放哪邊），不蓋住當天 K 棒和成交量
-  const gap = Math.max(28, ts.options().barSpacing * 3), right = x < plotW / 2;
-  const room = right ? plotW - x - gap - 8 : x - gap - 8;
-  tip.style.maxWidth = Math.min(360, Math.max(140, room)) + 'px';
-  tip.hidden = false;
-  const w = tip.offsetWidth;
-  tip.style.left = (right ? x + gap : x - gap - w) + 'px';
-}
-const hideTip = () => {
-  tip.hidden = true; tipDot = null; $('vline').hidden = true;
-  strip.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
-  if (hover == null) legend(N - 1);
-};
-function notesUI() {
-  calUI();
-  strip.innerHTML = ''; hideTip();
-  markDates().forEach(d => {
-    const note = NOTES[SYM]?.has(d), ev = EVENTS.has(d);
-    const b = document.createElement('button');
-    b.className = 'kl-dot'; b.dataset.d = d;
-    b.setAttribute('aria-label', `${d} ${[ev && '備註', note && '心得'].filter(Boolean).join('、')}`);
-    b.innerHTML = (note ? '<i class="n"></i>' : '') + (ev ? '<i class="e"></i>' : '');
-    b.onfocus = () => showTip(b); b.onblur = hideTip;
-    strip.append(b);
-  });
-  placeNotes();
-}
-function placeNotes() {
-  const maxX = wrap.clientWidth - chart.priceScale('right').width();
-  const sp = ts.options().barSpacing, size = Math.max(3, Math.min(6, sp * 0.75));  // 點的大小跟著 K 棒間距
-  strip.style.setProperty('--dot', size + 'px');
-  strip.querySelectorAll('.kl-dot').forEach(b => {
-    const x = ts.timeToCoordinate(b.dataset.d), ok = x != null && x >= 0 && x <= maxX;
-    b.hidden = !ok; if (ok) b.style.left = x + 'px';
-  });
-  if (!tip.hidden) hideTip();
-}
-// 找游標附近最近的一個點（不用剛好點中，小點也好操作）
-function nearest(clientX) {
-  const x = clientX - strip.getBoundingClientRect().left, reach = Math.max(8, ts.options().barSpacing);
-  let best = null, dist = Infinity;
-  strip.querySelectorAll('.kl-dot:not([hidden])').forEach(b => {
-    const d = Math.abs(parseFloat(b.style.left) - x); if (d < dist) { dist = d; best = b; }
-  });
-  return dist <= reach ? best : null;
-}
-strip.addEventListener('mousemove', e => { const b = nearest(e.clientX); b ? showTip(b) : hideTip(); });
-strip.addEventListener('mouseleave', hideTip);
-strip.addEventListener('click', e => { const b = nearest(e.clientX); b && b !== tipDot ? showTip(b) : hideTip(); });
-document.addEventListener('click', e => { if (!strip.contains(e.target)) hideTip(); });
-ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeNotes));
-new ResizeObserver(() => requestAnimationFrame(placeNotes)).observe(wrap);
+function notesUI() { calUI(); }  // 心得和備註都顯示在月曆上
 notesUI();
 
 // 樣式、顏色、對數、成交量
@@ -406,7 +341,7 @@ $('tabs').addEventListener('keydown', e => {
 $('reset').onclick = () => {
   const lines = S.linesBy; S = DEF(); S.linesBy = lines; S.tab = SYM;
   segUI(); makeMain(); emaUI(); drawEmas(); linesUI(); $('upC').value = S.up; $('dnC').value = S.dn;
-  volUI(); logUI(); legend(N - 1); setRange(126); save(); placeNotes();
+  volUI(); logUI(); legend(N - 1); setRange(126); save();
 };
 
 // 背景更新：價格或心得／備註有變才重畫
