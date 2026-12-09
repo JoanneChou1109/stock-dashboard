@@ -6,9 +6,15 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const f2 = v => v == null ? '—' : v.toFixed(2);
 const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
 
-let RAW;
-try { RAW = await (await fetch('data/kline.json?v=' + Date.now())).json(); }
-catch (e) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
+// 價格：先用上次存在瀏覽器的資料秒開，再背景抓最新的 kline.json
+const RAW_KEY = 'stock-dashboard:kline-data', MARK_KEY = 'stock-dashboard:kline-marks';
+let RAW; try { RAW = JSON.parse(localStorage.getItem(RAW_KEY)); } catch (e) {}
+const rawFetch = fetch('data/kline.json?v=' + Date.now()).then(r => r.json()).catch(() => null);
+if (!RAW) {
+  RAW = await rawFetch;
+  if (!RAW) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
+  try { localStorage.setItem(RAW_KEY, JSON.stringify(RAW)); } catch (e) {}
+}
 $('status').textContent = `最新資料 ${RAW._updated}`;
 
 // 心得：讀試算表「心得」分頁（A 開盤日期，其他欄標題是代號），讀不到就不顯示
@@ -26,29 +32,31 @@ function parseCSV(text) {
   if (f || row.length) { row.push(f); rows.push(row); }
   return rows;
 }
-const NOTES = {};  // NOTES.QQQ = Map(日期 → 心得)
-try {
-  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('心得')}&range=A1:Z&headers=1`;
-  const rows = parseCSV(await (await fetch(url)).text());
-  const head = (rows[0] || []).map(h => h.trim().toUpperCase());
+// 心得（NOTES.QQQ = Map(日期 → 心得)）與備註紀錄（EVENTS，三檔共用）：先用暫存，背景再讀試算表
+let NOTES = {}, EVENTS = new Map();
+function setMarks(m) {
+  NOTES = Object.fromEntries(Object.entries(m.notes || {}).map(([k, v]) => [k, new Map(v)]));
+  EVENTS = new Map(m.events || []);
+}
+try { setMarks(JSON.parse(localStorage.getItem(MARK_KEY)) || {}); } catch (e) {}
+const gviz = sheet => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&range=A1:Z&headers=1`;
+async function fetchMarks() {
+  const [nt, ev] = await Promise.all([fetch(gviz('心得')).then(r => r.text()), fetch(gviz('備註紀錄')).then(r => r.text())]);
+  if (/^\s*</.test(nt) || /^\s*</.test(ev)) throw new Error('not csv');
+  const notes = {}, events = new Map();
+  const rows = parseCSV(nt), head = (rows[0] || []).map(h => h.trim().toUpperCase());
   rows.slice(1).forEach(r => {
     const d = (r[0] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-    head.forEach((h, j) => {
-      const t = (r[j] || '').trim(); if (j === 0 || !h || !t) return;
-      (NOTES[h] ||= new Map()).set(d, t);
-    });
+    head.forEach((h, j) => { const t = (r[j] || '').trim(); if (j && h && t) (notes[h] ||= []).push([d, t]); });
   });
-} catch (e) { /* 試算表讀不到就略過心得 */ }
-// 備註紀錄：A 日期、B 備註，是市場事件，三檔都顯示
-const EVENTS = new Map();
-try {
-  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('備註紀錄')}&range=A1:B&headers=1`;
-  parseCSV(await (await fetch(url)).text()).slice(1).forEach(r => {
+  parseCSV(ev).slice(1).forEach(r => {
     const d = (r[0] || '').trim(), t = (r[1] || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !t) return;
-    EVENTS.set(d, EVENTS.has(d) ? EVENTS.get(d) + '、' + t : t);
+    events.set(d, events.has(d) ? events.get(d) + '、' + t : t);
   });
-} catch (e) { /* 讀不到就略過 */ }
+  return { notes, events: [...events] };
+}
+const marksFetch = fetchMarks().catch(() => null);
 // 這一檔所有要標的日期（心得或備註）
 const markDates = () => [...new Set([...(NOTES[SYM]?.keys() || []), ...EVENTS.keys()])].sort();
 const SYMS = ['QQQ', 'SPY', 'IWM'];
@@ -341,4 +349,20 @@ $('reset').onclick = () => {
   segUI(); makeMain(); emaUI(); drawEmas(); linesUI(); $('upC').value = S.up; $('dnC').value = S.dn;
   volUI(); logUI(); legend(N - 1); setRange(126); save(); placeNotes();
 };
+
+// 背景更新：價格或心得／備註有變才重畫
+(async () => {
+  const fresh = await rawFetch;
+  if (fresh && JSON.stringify(fresh) !== JSON.stringify(RAW)) {
+    RAW = fresh; try { localStorage.setItem(RAW_KEY, JSON.stringify(RAW)); } catch (e) {}
+    $('status').textContent = `最新資料 ${RAW._updated}`;
+    const s0 = SYM; SYM = null; go(s0);
+  }
+  const m = await marksFetch;
+  if (m) {
+    const old = localStorage.getItem(MARK_KEY), now = JSON.stringify(m);
+    try { localStorage.setItem(MARK_KEY, now); } catch (e) {}
+    if (old !== now) { setMarks(m); makeMain(); linesUI(); notesUI(); }
+  }
+})();
 })();
