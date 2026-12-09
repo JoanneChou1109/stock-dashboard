@@ -4,7 +4,6 @@
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const f2 = v => v == null ? '—' : v.toFixed(2);
-const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
 
 let RAW;
@@ -24,13 +23,14 @@ function loadData(s) {
 }
 
 const DEF = () => ({
-  emas: [{ p: 10, c: dark() ? '#ffffff' : '#191919', on: true }, { p: 20, c: '#4fa8d8', on: true },
+  emas: [{ p: 10, c: '#ffffff', on: true }, { p: 20, c: '#4fa8d8', on: true },
          { p: 50, c: '#e0609a', on: true }, { p: 200, c: '#c62828', on: true }],
   up: '#4db8ff', dn: '#ff4f8b', style: 'bar', vol: true, log: false, linesBy: {},
 });
 const KEY = 'stock-dashboard:kline';
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !Array.isArray(S.emas) || S.emas.length !== 4) S = DEF();
+if (S.emas[0].c === '#191919') S.emas[0].c = '#ffffff';  // 改成深色底後，黑色均線看不到
 S.linesBy = S.linesBy || {};
 const LN = () => (S.linesBy[SYM] ||= []);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -58,20 +58,20 @@ loadData(start); header();
 if (!window.LightweightCharts) { $('load').textContent = '圖表程式庫載入失敗，請重新整理。'; return; }
 $('load').remove();
 const LC = LightweightCharts, wrap = $('kwrap');
+const cv = n => getComputedStyle(wrap).getPropertyValue(n).trim();  // 圖表區自己的深色配色
 const theme = () => ({
-  layout: { background: { type: 'solid', color: css('--surface') }, textColor: css('--ink-2'),
+  layout: { background: { type: 'solid', color: cv('--surface') }, textColor: cv('--ink-2'),
     fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace', fontSize: 12 },
-  grid: { vertLines: { color: css('--grid') }, horzLines: { color: css('--grid') } },
-  rightPriceScale: { borderColor: css('--axis') }, timeScale: { borderColor: css('--axis') },
+  grid: { vertLines: { color: cv('--grid') }, horzLines: { color: cv('--grid') } },
+  rightPriceScale: { borderColor: cv('--axis') }, timeScale: { borderColor: cv('--axis') },
 });
 const chart = LC.createChart($('chart'), {
   autoSize: true, ...theme(),
-  rightPriceScale: { borderColor: css('--axis'), scaleMargins: { top: .1, bottom: .22 } },
-  timeScale: { borderColor: css('--axis'), rightOffset: 4, barSpacing: 6, minBarSpacing: 1 },
+  rightPriceScale: { borderColor: cv('--axis'), scaleMargins: { top: .1, bottom: .22 } },
+  timeScale: { borderColor: cv('--axis'), rightOffset: 4, barSpacing: 6, minBarSpacing: 1 },
   crosshair: { mode: LC.CrosshairMode.Normal },
   localization: { dateFormat: 'yyyy-MM-dd' },
 });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => chart.applyOptions(theme()));
 
 let main = null, pls = [], emaS = [], emaV = [];
 const volS = chart.addHistogramSeries({ priceScaleId: 'v', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
@@ -171,7 +171,7 @@ function linesUI() {
 }
 linesUI();
 function setDraw(on) { drawing = on; wrap.classList.toggle('draw', on); $('drawBtn').setAttribute('aria-pressed', String(on)); }
-$('drawBtn').onclick = () => setDraw(!drawing);
+$('drawBtn').onclick = () => { const on = !drawing; setDraw(on); if (on) dlg.close(); };  // 要畫線時先關掉視窗，才點得到圖
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setDraw(false); });
 chart.subscribeClick(p => {
   if (!drawing || !p.point) return; const v = main.coordinateToPrice(p.point.y); if (v == null) return;
@@ -190,10 +190,16 @@ $('upC').oninput = e => { S.up = e.target.value; colors(); save(); };
 $('dnC').oninput = e => { S.dn = e.target.value; colors(); save(); };
 const logUI = () => {
   chart.priceScale('right').applyOptions({ mode: S.log ? LC.PriceScaleMode.Logarithmic : LC.PriceScaleMode.Normal });
-  $('logBtn').setAttribute('aria-pressed', String(!!S.log));
+  $('logQ').setAttribute('aria-pressed', String(!!S.log));
 };
 logUI();
-$('logBtn').onclick = () => { S.log = !S.log; logUI(); save(); };
+$('logQ').onclick = () => { S.log = !S.log; logUI(); save(); };
+
+// 均線與工具：按按鈕跳出視窗；按 ✕、Esc 或點視窗外面關閉
+const dlg = $('ctl');
+$('ctlBtn').onclick = () => dlg.showModal();
+$('ctlClose').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 const volUI = () => $('vol').setAttribute('aria-pressed', String(S.vol));
 volUI();
 $('vol').onclick = () => { S.vol = !S.vol; volUI(); colors(); save(); };

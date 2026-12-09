@@ -22,6 +22,7 @@
     <div class="kl-tabs" id="tabs" role="tablist" aria-label="標的"><button role="tab" data-t="QQQ">QQQ</button><button role="tab" data-t="SPY">SPY</button><button role="tab" data-t="IWM">IWM</button></div>
     <div class="kl-nm" id="nm"></div>
     <div><span class="kl-px num" id="last">—</span> <span class="kl-chg num" id="chg"></span></div>
+    <button class="kl-btn kl-toggle" id="ctlBtn" aria-haspopup="dialog">均線與工具</button>
   </div>
 
   <div class="kl-chart card" id="kwrap">
@@ -29,9 +30,12 @@
     <div class="kl-hint">點圖表放一條水平線 · Esc 取消</div>
     <div class="kl-load" id="load">載入圖表中…</div>
     <div id="chart"></div>
+    <button class="kl-logq" id="logQ" aria-pressed="false" title="切換對數刻度">log</button>
   </div>
 
-  <section class="kl-ctl">
+  <dialog class="kl-dlg" id="ctl" aria-labelledby="ctl-title">
+    <div class="kl-dlg-head"><h2 id="ctl-title">均線與工具</h2><button class="kl-x" id="ctlClose" aria-label="關閉">✕</button></div>
+    <section class="kl-ctl">
     <div class="card">
       <h2 class="kl-h">EMA 均線（勾選開關、點色塊換色、改數字換週期）</h2>
       <div class="kl-emas" id="emas"></div>
@@ -43,14 +47,13 @@
         <button class="kl-btn" id="drawBtn" aria-pressed="false">＋ 畫水平線</button>
         <label class="kl-btn kl-clr">漲 <input type="color" id="upC" aria-label="上漲顏色"></label>
         <label class="kl-btn kl-clr">跌 <input type="color" id="dnC" aria-label="下跌顏色"></label>
-        <button class="kl-btn" id="logBtn" aria-pressed="false">對數刻度</button>
         <button class="kl-btn" id="vol" aria-pressed="true">成交量</button>
         <button class="kl-btn" id="reset">還原預設</button>
       </div>
       <div class="kl-lines" id="lines"></div>
     </div>
-  </section>
-  <p class="kl-foot">資料：Yahoo Finance 日線（未還原股息）。EMA 以兩年收盤價計算，起始值用 SMA。滾輪／雙指縮放、拖曳平移，範圍約 3 個月到 1 年。</p>
+    </section>
+  </dialog>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
