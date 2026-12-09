@@ -254,3 +254,21 @@ tr:last-child td { border-bottom: 0; }
 .kl-lg.off .v { display: none; }
 .kl-lg:focus-visible { outline: 1px solid var(--c); }
 .sub .dim { color: var(--ink-2); opacity: .7; }
+
+/* K 線圖下方的心得月曆 */
+.kl-cal { position: relative; margin-top: 14px; max-width: 560px; }
+.kl-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.kl-cal-head h2 { margin: 0; font-size: 15px; }
+.kl-cal-nav { width: 36px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
+.kl-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.kl-cal-wd { text-align: center; font-size: 12px; color: var(--ink-2); padding: 2px 0 4px; }
+.kl-cal-day { position: relative; height: 44px; display: flex; align-items: flex-start; justify-content: center; padding-top: 6px; border-radius: 8px; font: 13px ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); background: var(--page); border: 1px solid transparent; }
+.kl-cal-day.we, .kl-cal-wd.we { color: var(--ink-2); }
+.kl-cal-day.today { border-color: var(--accent); font-weight: 700; }
+button.kl-cal-day { cursor: pointer; }
+.kl-cal-day i { position: absolute; left: 50%; bottom: 7px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #f0a020; }
+.kl-cal-day.has:hover, .kl-cal-day.on { background: var(--surface); border-color: #f0a020; }
+.kl-cal-pop { position: absolute; z-index: 6; width: min(340px, calc(100% - 16px)); padding: 10px 12px; border-radius: 10px; background: rgba(30, 30, 30, .9); color: #efefef; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px; line-height: 1.55; pointer-events: none; }
+.kl-cal-pop b { display: block; font: 600 12px ui-monospace, monospace; color: #f0a020; margin-bottom: 4px; }
+.kl-cal-pop p { margin: 0; }
+.kl-cal-pop[hidden] { display: none; }

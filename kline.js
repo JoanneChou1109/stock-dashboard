@@ -239,6 +239,64 @@ chart.subscribeClick(p => {
 });
 $('lines').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; LN().splice(+b.dataset.i, 1); linesUI(); save(); });
 
+// 月曆：K 線圖下方，有心得的日子有橘點；游標移過去顯示心得，K 線那天出現垂直虛線
+const today = new Date();
+let CAL = { y: today.getFullYear(), m: today.getMonth() };  // 從這個月開始
+const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const TODAY = ymd(today.getFullYear(), today.getMonth(), today.getDate());
+function calUI() {
+  const { y, m } = CAL, first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+  $('calTitle').textContent = `${y} 年 ${m + 1} 月`;
+  let h = '日一二三四五六'.split('').map((w, i) => `<span class="kl-cal-wd${i % 6 ? '' : ' we'}">${w}</span>`).join('');
+  for (let i = 0; i < first; i++) h += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const ds = ymd(y, m, d), wd = (first + d - 1) % 7, note = NOTES[SYM]?.has(ds);
+    const cls = ['kl-cal-day', note && 'has', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
+    h += note
+      ? `<button class="${cls}" data-d="${ds}" aria-label="${ds} 心得">${d}<i></i></button>`
+      : `<span class="${cls}">${d}</span>`;
+  }
+  $('calGrid').innerHTML = h;
+  hideCal();
+}
+function markDay(ds) {  // K 線上標出那一天（不在畫面上就把圖移過去）
+  const i = idx.get(ds); if (i == null) return;
+  let x = ts.timeToCoordinate(ds);
+  if (x == null) {
+    const r = ts.getVisibleLogicalRange(), w = r ? r.to - r.from : 126;
+    ts.setVisibleLogicalRange({ from: i - w / 2, to: i + w / 2 }); x = ts.timeToCoordinate(ds);
+  }
+  if (x == null) return;
+  const vl = $('vline'); vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
+  legend(i);
+}
+let calOn = null;
+function showCal(btn) {
+  calOn = btn; const ds = btn.dataset.d, pop = $('calPop');
+  pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds;
+  const p = document.createElement('p'); p.textContent = NOTES[SYM].get(ds);
+  pop.append(b, p); pop.hidden = false;
+  // 放在那一格的下方；靠右的格子往左對齊，不超出卡片
+  const card = pop.parentElement.getBoundingClientRect(), c = btn.getBoundingClientRect();
+  pop.style.top = (c.bottom - card.top + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(card.width - pop.offsetWidth - 8, c.left - card.left + c.width / 2 - pop.offsetWidth / 2)) + 'px';
+  $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
+  markDay(ds);
+}
+function hideCal() {
+  calOn = null; $('calPop').hidden = true; $('vline').hidden = true;
+  $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  if (hover == null) legend(N - 1);
+}
+$('calGrid').addEventListener('mouseover', e => { const b = e.target.closest('.has'); if (b && b !== calOn) showCal(b); });
+$('calGrid').addEventListener('mouseout', e => { const b = e.target.closest('.has'); if (b && !b.contains(e.relatedTarget)) hideCal(); });
+$('calGrid').addEventListener('focusin', e => { const b = e.target.closest('.has'); if (b) showCal(b); });
+$('calGrid').addEventListener('focusout', hideCal);
+$('calGrid').addEventListener('click', e => { const b = e.target.closest('.has'); if (!b) return; e.stopPropagation(); b === calOn ? hideCal() : showCal(b); });
+document.addEventListener('click', e => { if (calOn && !e.target.closest('.kl-cal')) hideCal(); });
+$('calPrev').onclick = () => { CAL = CAL.m ? { y: CAL.y, m: CAL.m - 1 } : { y: CAL.y - 1, m: 11 }; calUI(); };
+$('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : { y: CAL.y + 1, m: 0 }; calUI(); };
+
 // 心得：圖下方一條細帶，有心得的日子放一個小點；游標移到帶子上會顯示最近那天的心得（手機點一下）
 const tip = $('tip'), strip = $('notes');
 let tipDot = null;
@@ -268,6 +326,7 @@ const hideTip = () => {
   if (hover == null) legend(N - 1);
 };
 function notesUI() {
+  calUI();
   strip.innerHTML = ''; hideTip();
   markDates().forEach(d => {
     const note = NOTES[SYM]?.has(d), ev = EVENTS.has(d);
