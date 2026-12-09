@@ -290,3 +290,8 @@ button.kl-cal-day { cursor: pointer; }
   .kl-actions { margin-left: 0; width: 100%; gap: 6px; }
   .kl-actions .seg button, .kl-actions .kl-btn { padding: 0 9px; font-size: 13px; }
 }
+/* 圖上圖例：價格在左，均線靠右（價格刻度左邊）、字加粗 */
+.kl-legend { right: 76px; max-width: none; }
+#lgBar + .kl-lg { margin-left: auto; }
+.kl-lg { font-weight: 700; }
+#lgBar { min-width: 0; white-space: normal; }
