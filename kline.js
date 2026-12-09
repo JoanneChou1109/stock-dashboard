@@ -275,16 +275,16 @@ function showCal(btn) {
   calOn = btn; const ds = btn.dataset.d, pop = $('calPop');
   pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds;
   const p = document.createElement('p'); p.textContent = NOTES[SYM].get(ds);
-  pop.append(b, p); pop.hidden = false;
-  // 放在那一格的下方；靠右的格子往左對齊，不超出卡片
-  const card = pop.parentElement.getBoundingClientRect(), c = btn.getBoundingClientRect();
-  pop.style.top = (c.bottom - card.top + 6) + 'px';
-  pop.style.left = Math.max(8, Math.min(card.width - pop.offsetWidth - 8, c.left - card.left + c.width / 2 - pop.offsetWidth / 2)) + 'px';
+  pop.append(b, p); pop.classList.add('show');
   $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); btn.classList.add('on');
   markDay(ds);
 }
+function calHint() {
+  const pop = $('calPop'); pop.classList.remove('show');
+  pop.innerHTML = '<p class="hint">游標移到有橘點的日子，這裡會顯示那天的心得。</p>';
+}
 function hideCal() {
-  calOn = null; $('calPop').hidden = true; $('vline').hidden = true;
+  calOn = null; calHint(); $('vline').hidden = true;
   $('calGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on'));
   if (hover == null) legend(N - 1);
 }
@@ -293,7 +293,7 @@ $('calGrid').addEventListener('mouseout', e => { const b = e.target.closest('.ha
 $('calGrid').addEventListener('focusin', e => { const b = e.target.closest('.has'); if (b) showCal(b); });
 $('calGrid').addEventListener('focusout', hideCal);
 $('calGrid').addEventListener('click', e => { const b = e.target.closest('.has'); if (!b) return; e.stopPropagation(); b === calOn ? hideCal() : showCal(b); });
-document.addEventListener('click', e => { if (calOn && !e.target.closest('.kl-cal')) hideCal(); });
+document.addEventListener('click', e => { if (calOn && !e.target.closest('.kl-cal-row')) hideCal(); });
 $('calPrev').onclick = () => { CAL = CAL.m ? { y: CAL.y, m: CAL.m - 1 } : { y: CAL.y - 1, m: 11 }; calUI(); };
 $('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : { y: CAL.y + 1, m: 0 }; calUI(); };
 
