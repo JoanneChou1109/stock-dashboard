@@ -90,7 +90,7 @@ const KPIS = [
   { name: 'QQQ', i: 1, dp: 2, mode: 'pct' },
   { name: 'SPY', i: 2, dp: 2, mode: 'pct' },
   { name: 'IWM', i: 3, dp: 2, mode: 'pct' },
-  { name: 'MMFD', i: 15, dp: 2, mode: 'abs', unit: '%' },
+  { name: 'MMFD', i: 15, dp: 2, mode: 'pct', unit: '%' },  // 漲幅用百分比：(今日-昨日)/昨日
   { name: '美元指數 DXY', i: 7, dp: 2, mode: 'pct' },
   { name: '黃金', i: 8, dp: 1, mode: 'pct' },
   { name: '高收益債利差', i: 13, dp: 2, mode: 'abs', unit: '%', invert: true },  // 利差擴大對股市不利：上升紅、下降綠
