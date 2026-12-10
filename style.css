@@ -130,6 +130,7 @@ tr:last-child td { border-bottom: 0; }
 .pa-readout b { color: var(--ink); font-weight: 600; }
 .pa-readout .e { color: var(--ema); font-weight: 600; }
 .pa-controls { display: flex; align-items: center; gap: 14px; margin: 8px 0 4px; flex-wrap: wrap; }
+.pa-head .pa-controls { margin: 0; }
 .pa-controls .seg { margin-top: 0; }
 .chk { font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .chk input { accent-color: var(--accent); margin: 0; }

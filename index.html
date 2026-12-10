@@ -6,7 +6,7 @@
 <title>美股日誌</title>
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/icon-256.png">
-<link rel="stylesheet" href="style.css?v=20261210b">
+<link rel="stylesheet" href="style.css?v=20261210c">
 </head>
 <body>
 <header class="top">
@@ -74,15 +74,17 @@
   <section aria-labelledby="h-sec">
     <h2 id="h-sec">類股與 ETF 漲跌幅</h2>
     <figure class="card">
-      <figcaption>漲跌幅排行<span id="sec-note"></span></figcaption>
-      <div class="pa-controls" id="sec-levels">
-        <span class="seg-group"><span class="seg-label">股票</span>
-          <span class="seg" role="group" aria-label="股票分類"><button data-level="big" class="on">大類</button><button data-level="small">小類</button></span></span>
-        <span class="seg-group"><span class="seg-label">ETF</span>
-          <span class="seg" role="group" aria-label="ETF 分類"><button data-level="etf">主類</button><button data-level="etfAll">完整</button></span></span>
-        <span class="seg" role="group" aria-label="期間" id="sec-period">
-          <button data-p="d" class="on">一日</button><button data-p="w">一週</button><button data-p="m">一個月</button><button data-p="q" class="etf-only">三個月</button><button data-p="h" class="etf-only">六個月</button>
-        </span>
+      <div class="pa-head">
+        <figcaption>漲跌幅排行<span id="sec-note"></span></figcaption>
+        <div class="pa-controls" id="sec-levels">
+          <span class="seg-group"><span class="seg-label">股票</span>
+            <span class="seg" role="group" aria-label="股票分類"><button data-level="big" class="on">大類</button><button data-level="small">小類</button></span></span>
+          <span class="seg-group"><span class="seg-label">ETF</span>
+            <span class="seg" role="group" aria-label="ETF 分類"><button data-level="etf">主類</button><button data-level="etfAll">完整</button></span></span>
+          <span class="seg" role="group" aria-label="期間" id="sec-period">
+            <button data-p="d" class="on">一日</button><button data-p="w">一週</button><button data-p="m">一個月</button><button data-p="q" class="etf-only">三個月</button><button data-p="h" class="etf-only">六個月</button>
+          </span>
+        </div>
       </div>
       <div class="sec-scroll"><div class="plot sec-plot" id="sec-plot"><canvas id="c-sec"></canvas></div></div>
       <div class="chk-legend" id="sec-legend" hidden></div>
@@ -104,6 +106,6 @@
 <footer class="wrap foot">資料來源：Google 試算表「美股觀察清單」</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="app.js?v=20261210b"></script>
+<script src="app.js?v=20261210c"></script>
 </body>
 </html>
