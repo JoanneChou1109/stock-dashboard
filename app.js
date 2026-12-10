@@ -4,7 +4,7 @@ const SOURCES = {
   stats:  { sheet: 'Statistics', range: 'A1:Z',     extra: '',          local: 'data/statistics.csv' },
   finviz: { sheet: 'Finviz',     range: 'A1:E',     extra: '',          local: 'data/finviz.csv' },
   etf:    { sheet: 'ETF',        range: 'A1:L',     extra: '&headers=1', local: 'data/etf.csv' },
-  notes:  { sheet: 'S圖',        range: 'O1:O30',   extra: '&headers=0', local: 'data/notes.csv' },
+  notes:  { sheet: '心得',       range: 'A1:F',     extra: '&headers=1', local: 'data/notes.csv' },
   mr:     { sheet: 'Market Regime', range: 'A1:L', extra: '&headers=1', local: 'data/market_regime.csv' },
   cats:   { sheet: '備註紀錄',   range: 'A1:B',     extra: '&headers=1', local: 'data/catalysts.csv' },
   sectors:{ sheet: '漲跌幅 (%)', range: 'A1:AA100', extra: '&headers=1', local: 'data/sectors.csv' },
@@ -566,17 +566,25 @@ function renderSectors() {
   });
 }
 
+// 筆記：讀「心得」分頁的「筆記」欄，顯示最新一天有寫筆記的那篇
 function renderNotes(rows) {
-  const lines = rows.map(r => (r[0] || '').trim()).filter(Boolean);
   const el = document.getElementById('note-gold');
-  if (!lines.length) { el.innerHTML = '<h3>S圖 判讀筆記</h3><p class="muted">目前沒有筆記。</p>'; return; }
-  const date = lines.find(l => /^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(l));
-  const body = lines.filter(l => l !== date);
-  const [title, ...items] = body;
+  const head = (rows[0] || []).map(h => (h || '').trim());
+  const ni = head.indexOf('筆記');
+  let best = null;
+  rows.slice(1).forEach(r => {
+    const d = (r[0] || '').trim();
+    const t = ni < 0 ? '' : (r[ni] || '').trim();
+    if (!DATE_RE.test(d) || !t) return;
+    if (!best || d > best.date) best = { date: d, text: t };
+  });
+  if (!best) { el.innerHTML = '<h3>心得筆記</h3><p class="muted">目前沒有筆記。</p>'; return; }
+  const lines = best.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const [title, ...items] = lines;
   el.innerHTML = `<h3>${esc(title)}</h3><ul>${items.map(l => {
     const m = l.match(/^【(.+?)】(.*)$/);
     return `<li>${m ? `<b>${esc(m[1])}</b>　${esc(m[2])}` : esc(l)}</li>`;
-  }).join('')}</ul>${date ? `<p class="date">${esc(date)}</p>` : ''}`;
+  }).join('')}</ul><p class="date">${esc(md(best.date))}</p>`;
 }
 
 function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSectors(); }
