@@ -318,8 +318,15 @@ function notePanel() {
     p.className = 'nt'; tag.className = 'sym'; tag.textContent = k; tx.textContent = t; p.append(tag, tx); pop.append(p);
   });
 }
-function placeVline() {  // 游標停在月曆某天就顯示那天，否則顯示選中的那天；那天不在畫面上就先藏起來
-  const ds = HOV || SEL, vl = $('vline'), x = ds && idx.has(ds) ? ts.timeToCoordinate(ds) : null;
+function barBefore(ds) {  // 離 ds 最近、且不晚於 ds 的那根 K bar 的日期（週末、假日就對到前一個交易日）
+  let lo = 0, hi = N - 1, ans = null;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (BARS[mid].time <= ds) { ans = BARS[mid].time; lo = mid + 1; } else hi = mid - 1; }
+  return ans;
+}
+function placeVline() {  // 游標停在月曆某天就顯示那天，否則顯示選中的那天；還沒發生的日期、或那天不在畫面上就先藏起來
+  const ds = HOV || SEL, vl = $('vline');
+  if (!ds || ds > TODAY) { vl.hidden = true; return; }
+  const bar = barBefore(ds), x = bar ? ts.timeToCoordinate(bar) : null;
   if (x == null) { vl.hidden = true; return; }
   vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
 }
