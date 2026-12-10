@@ -530,9 +530,6 @@ function renderSectors() {
   const all = SEC[SEC_LEVEL].filter(s => s[SEC_P] != null);
   const list = all.filter(s => !isEtf(SEC_LEVEL) || !hidGroups.has(s.group)).sort((a, b) => b[SEC_P] - a[SEC_P]);
   renderSecLegend(all);
-  const unit = isEtf(SEC_LEVEL) ? '檔' : '類';
-  document.getElementById('sec-note').textContent =
-    `${LEVEL_LABEL[SEC_LEVEL]}・${SEC_LABEL[SEC_P]}漲跌幅，共 ${list.length} ${unit}，由漲到跌排列`;
   const plot = document.getElementById('sec-plot');
   // ETF 主類在手機上太窄，代號和數值改成直的
   const mode = SEC_LEVEL === 'etfAll' || (SEC_LEVEL === 'etf' && plot.parentElement.clientWidth < 520) ? 'rot'

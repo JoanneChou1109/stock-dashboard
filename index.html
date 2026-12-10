@@ -6,7 +6,7 @@
 <title>美股日誌</title>
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/icon-256.png">
-<link rel="stylesheet" href="style.css?v=20261210f">
+<link rel="stylesheet" href="style.css?v=20261210g">
 </head>
 <body>
 <header class="top">
@@ -48,26 +48,26 @@
         <div class="plot dist-plot"><canvas id="c-dist"></canvas></div>
         <div class="chk-legend"><label class="lg-item lg-toggle"><input type="checkbox" id="pa-d10" checked><i class="sw d10"></i>距 10 EMA</label><label class="lg-item lg-toggle"><input type="checkbox" id="pa-d20" checked><i class="sw d20"></i>距 20 EMA</label><label class="lg-item lg-toggle"><input type="checkbox" id="pa-q" checked><i class="sw q"></i>四分位門檻</label></div>
       </figure>
-      <figure class="card wide"><figcaption>QQQ / SPY / IWM / RSP 累積漲跌<span>從所選範圍第一天起算</span></figcaption><div class="plot"><canvas id="c-cum"></canvas></div></figure>
-      <figure class="card"><figcaption>市場廣度<span>MMFD：站上 5 日線比例；MMTW：站上 20 日線比例；MMFI：站上 50 日線比例；MMTH：站上 200 日線比例（%）</span></figcaption><div class="plot"><canvas id="c-breadth"></canvas></div></figure>
-      <figure class="card"><figcaption>Finviz 篩選檔數 vs SPY、QQQ<span>虛線：每日符合條件的檔數（左軸）；實線：股價（右軸）</span></figcaption><div class="plot"><canvas id="c-finviz"></canvas></div></figure>
+      <figure class="card wide"><figcaption>QQQ / SPY / IWM / RSP 累積漲跌</figcaption><div class="plot"><canvas id="c-cum"></canvas></div></figure>
+      <figure class="card"><figcaption>市場廣度</figcaption><div class="plot"><canvas id="c-breadth"></canvas></div></figure>
+      <figure class="card"><figcaption>Finviz 篩選檔數 vs SPY、QQQ</figcaption><div class="plot"><canvas id="c-finviz"></canvas></div></figure>
     </div>
   </section>
 
   <section aria-labelledby="h-macro">
     <h2 id="h-macro">美元、黃金與原油</h2>
     <div class="grid">
-      <figure class="card"><figcaption>美元指數 DXY vs 黃金<span>DXY（左軸）；黃金（右軸，$）</span></figcaption><div class="plot"><canvas id="c-dxygold"></canvas></div></figure>
-      <figure class="card"><figcaption>WTI 原油<span>$</span></figcaption><div class="plot"><canvas id="c-wti"></canvas></div></figure>
+      <figure class="card"><figcaption>美元指數 DXY vs 黃金</figcaption><div class="plot"><canvas id="c-dxygold"></canvas></div></figure>
+      <figure class="card"><figcaption>WTI 原油</figcaption><div class="plot"><canvas id="c-wti"></canvas></div></figure>
     </div>
   </section>
 
   <section aria-labelledby="h-rate">
     <h2 id="h-rate">利率與景氣</h2>
     <div class="grid">
-      <figure class="card"><figcaption>10 年期通膨預期 vs 實質利率<span>%</span></figcaption><div class="plot"><canvas id="c-infl"></canvas></div></figure>
-      <figure class="card"><figcaption>高收益債利差 vs 2s10s<span>高收益債利差（左軸，擴大代表信用壓力升高）；2s10s 殖利率利差（右軸）</span></figcaption><div class="plot"><canvas id="c-hy2s10s"></canvas></div></figure>
-      <figure class="card wide"><figcaption>XLY / XLP vs SPY<span>XLY/XLP（左軸，非必需消費 ÷ 必需消費，下降代表市場轉向防禦）；SPY（右軸，$）</span></figcaption><div class="plot"><canvas id="c-xlyxlp"></canvas></div></figure>
+      <figure class="card"><figcaption>10 年期通膨預期 vs 實質利率</figcaption><div class="plot"><canvas id="c-infl"></canvas></div></figure>
+      <figure class="card"><figcaption>高收益債利差 vs 2s10s</figcaption><div class="plot"><canvas id="c-hy2s10s"></canvas></div></figure>
+      <figure class="card wide"><figcaption>XLY / XLP vs SPY</figcaption><div class="plot"><canvas id="c-xlyxlp"></canvas></div></figure>
     </div>
   </section>
 
@@ -75,7 +75,7 @@
     <h2 id="h-sec">類股與 ETF 漲跌幅</h2>
     <figure class="card">
       <div class="pa-head sec-head">
-        <figcaption>漲跌幅排行<span id="sec-note"></span></figcaption>
+        <figcaption>漲跌幅排行</figcaption>
         <div class="pa-controls" id="sec-levels">
           <span class="seg-group"><span class="seg-label">股票</span>
             <span class="seg" role="group" aria-label="股票分類"><button data-level="big" class="on">大類</button><button data-level="small">小類</button></span></span>
@@ -106,6 +106,6 @@
 <footer class="wrap foot">資料來源：Google 試算表「美股觀察清單」</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="app.js?v=20261210f"></script>
+<script src="app.js?v=20261210g"></script>
 </body>
 </html>
