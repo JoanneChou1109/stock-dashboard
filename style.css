@@ -279,7 +279,7 @@ button.kl-cal-day { cursor: pointer; }
 .kl-cal-note .hint { color: var(--ink-2); font-size: 14px; }
 @media (max-width: 760px) { .kl-cal-row { grid-template-columns: 1fr; } .kl-cal-note { min-height: 90px; } }
 .kl-cal-note p + p { margin-top: 10px; }
-.kl-cal-note .sym { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; background: var(--page); border: 1px solid var(--border); font: 600 12px ui-monospace, monospace; color: var(--ink-2); vertical-align: 1px; }
+.kl-cal-note .sym { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; background: #222222; border: 1px solid #222222; font: 600 12px ui-monospace, monospace; color: #ffffff; vertical-align: 1px; }
 /* K 線圖右上方三組按鈕：高度一致 */
 .kl-actions .seg { height: 38px; margin: 0; box-sizing: border-box; flex-wrap: nowrap; }
 .kl-actions .seg button { height: 100%; padding: 0 12px; font-size: 14px; }
