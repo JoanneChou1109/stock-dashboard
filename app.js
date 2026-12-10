@@ -71,7 +71,7 @@ const writeCache = c => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
 const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
-  '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD'];
+  '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD', 'MMTW'];
 let STATS = [], FINVIZ = [], RANGE = 126;  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
 const charts = {};
 
@@ -239,9 +239,10 @@ function renderTimeCharts() {
     { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
 
-  // 順序 MMFD、MMFI、MMTH；顏色固定跟著指標走
+  // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走
   line('c-breadth', rows, [
     { label: 'MMFD', data: col(rows, 15), color: '--s3' },
+    { label: 'MMTW', data: col(rows, 16), color: '--s4' },
     { label: 'MMFI', data: col(rows, 5), color: '--s1' },
     { label: 'MMTH', data: col(rows, 6), color: '--s2' },
   ], { suffix: '%' });
