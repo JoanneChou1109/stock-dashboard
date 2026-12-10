@@ -120,6 +120,7 @@ tr:last-child td { border-bottom: 0; }
 
 /* 價格與 10 EMA */
 .pa-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pa-head.sec-head { align-items: flex-start; }
 .pa-head figcaption { margin-bottom: 0; }
 .legend-inline { display: inline-flex !important; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--ink-2); font-weight: 400; flex-wrap: wrap; }
 .sw { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-left: 6px; }
