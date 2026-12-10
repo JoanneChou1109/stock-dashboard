@@ -663,4 +663,22 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     document.getElementById('status').innerHTML = latest ? `最新資料 ${latest}` +
       (missing ? ' · <span class="warn">無法連到 Google 試算表，部分是備份資料</span>' : '') : '<span class="warn">讀不到資料</span>';
   }
+
+  // 開著網頁也會自己更新：每 5 分鐘重讀一次試算表，有變化才重畫；切回分頁時也馬上讀一次
+  let lastLive = fresh, refreshing = false;
+  async function refreshLive() {
+    if (refreshing || document.hidden) return;
+    refreshing = true;
+    try {
+      const live2 = await Promise.all(KEYS.map(loadLive));
+      if (live2.some(v => !v)) return; // 有分頁讀不到就跳過，等下次
+      const fresh2 = Object.fromEntries(KEYS.map((k, i) => [k, live2[i]]));
+      if (!KEYS.some(k => JSON.stringify(fresh2[k]) !== JSON.stringify(lastLive[k]))) return;
+      lastLive = fresh2;
+      writeCache(fresh2);
+      apply(fresh2, 'live');
+    } finally { refreshing = false; }
+  }
+  setInterval(refreshLive, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
 })();
