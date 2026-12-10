@@ -282,6 +282,7 @@ $('lines').addEventListener('click', e => { const b = e.target.closest('button')
 const today = new Date();
 let CAL = { y: today.getFullYear(), m: today.getMonth() };
 let SEL = null;  // 目前選中的日期
+let HOV = null;  // 游標正停在月曆上的那天（離開月曆就清空）
 const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const TODAY = ymd(today.getFullYear(), today.getMonth(), today.getDate());
 // 這一天所有代號的心得（不管目前看哪一檔），QQQ、SPY、IWM 排前面
@@ -302,7 +303,7 @@ function calUI() {
     const cls = ['kl-cal-day', (note || ev) && 'has', ds === SEL && 'on', ds === TODAY && 'today', (wd === 0 || wd === 6) && 'we'].filter(Boolean).join(' ');
     h += note || ev
       ? `<button class="${cls}" data-d="${ds}" aria-pressed="${ds === SEL}" aria-label="${ds}${note ? ' 心得' : ''}${ev ? ' 備註' : ''}">${d}<span class="dots">${note ? '<i class="n"></i>' : ''}${ev ? '<i class="e"></i>' : ''}</span></button>`
-      : `<span class="${cls}">${d}</span>`;
+      : `<span class="${cls}" data-d="${ds}">${d}</span>`;
   }
   $('calGrid').innerHTML = h;
   notePanel(); placeVline();
@@ -317,8 +318,8 @@ function notePanel() {
     p.className = 'nt'; tag.className = 'sym'; tag.textContent = k; tx.textContent = t; p.append(tag, tx); pop.append(p);
   });
 }
-function placeVline() {  // 選中那天的垂直虛線；那天不在畫面上就先藏起來
-  const vl = $('vline'), x = SEL && idx.has(SEL) ? ts.timeToCoordinate(SEL) : null;
+function placeVline() {  // 游標停在月曆某天就顯示那天，否則顯示選中的那天；那天不在畫面上就先藏起來
+  const ds = HOV || SEL, vl = $('vline'), x = ds && idx.has(ds) ? ts.timeToCoordinate(ds) : null;
   if (x == null) { vl.hidden = true; return; }
   vl.style.left = x + 'px'; vl.style.height = ($('chart').offsetHeight - ts.height()) + 'px'; vl.hidden = false;
 }
@@ -335,6 +336,12 @@ $('calGrid').addEventListener('click', e => {
   const b = e.target.closest('.has'); if (!b) return;
   SEL = b.dataset.d; calUI(); showDay(SEL);
 });
+// 游標移到月曆的日子上，K 線圖對應的 K bar 就出現垂直虛線；移開就回到選中的那天
+$('calGrid').addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-d]'), ds = el ? el.dataset.d : null;
+  if (ds === HOV) return; HOV = ds; requestAnimationFrame(placeVline);
+});
+$('calGrid').addEventListener('mouseleave', () => { if (HOV == null) return; HOV = null; requestAnimationFrame(placeVline); });
 $('calPrev').onclick = () => { CAL = CAL.m ? { y: CAL.y, m: CAL.m - 1 } : { y: CAL.y - 1, m: 11 }; calUI(); };
 $('calNext').onclick = () => { CAL = CAL.m < 11 ? { y: CAL.y, m: CAL.m + 1 } : { y: CAL.y + 1, m: 0 }; calUI(); };
 ts.subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeVline));
