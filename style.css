@@ -327,3 +327,8 @@ button.kl-cal-day { cursor: pointer; }
 .top .range button { padding: 2px 0; border-radius: 0; font-size: 14px; color: var(--ink-2); box-shadow: none; }
 .top .range button.on { background: none; box-shadow: none; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .top .range + .pages { margin-left: 10px; }
+/* 漲跌幅排行切換按鈕：跟頁首時間區間一樣，純文字；選中的變黑加粗加底線 */
+#sec-levels .seg { background: none; border: 0; padding: 0; gap: 14px; }
+#sec-levels .seg button { padding: 2px 0; border-radius: 0; font-size: 14px; color: var(--ink-2); box-shadow: none; }
+#sec-levels .seg button.on { background: none; box-shadow: none; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+#sec-levels .seg-label { font-size: 14px; color: var(--ink-2); }
