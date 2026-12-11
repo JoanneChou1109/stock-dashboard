@@ -329,7 +329,7 @@ function notePanel() {
   const pop = $('calPop'), ds = SEL;
   if (!ds) { pop.innerHTML = '<p class="hint">點月曆上有點的日子，這裡會顯示那天的心得（橘點）或備註（灰點）。</p>'; return; }
   pop.innerHTML = ''; const b = document.createElement('b'); b.textContent = ds; pop.append(b);
-  if (EVENTS.has(ds)) { const e = document.createElement('p'); e.className = 'ev'; e.textContent = '備註：' + EVENTS.get(ds); pop.append(e); }
+  if (EVENTS.has(ds)) { const p = document.createElement('p'), tag = document.createElement('span'), tx = document.createElement('span'); p.className = 'nt'; tag.className = 'sym'; tag.textContent = '備註'; tx.textContent = EVENTS.get(ds); p.append(tag, tx); pop.append(p); }
   notesOn(ds).forEach(([k, t]) => {  // 每一檔的心得都列出來，前面標代號
     const p = document.createElement('p'), tag = document.createElement('span'), tx = document.createElement('span');
     p.className = 'nt'; tag.className = 'sym'; tag.textContent = k; tx.textContent = t; p.append(tag, tx); pop.append(p);
