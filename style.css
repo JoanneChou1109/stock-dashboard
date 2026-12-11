@@ -160,6 +160,7 @@ tr:last-child td { border-bottom: 0; }
 .lg-toggle:has(input:not(:checked)) .sw { border-color: var(--off) !important; }
 .lg-toggle:has(input:not(:checked)) .sw.cat { background: var(--off); }
 .chk-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+.chk-legend[hidden] { display: none; }
 
 /* 漲跌幅排行：股票／ETF 分類按鈕前的小標 */
 .seg-group { display: inline-flex; align-items: center; gap: 6px; }
