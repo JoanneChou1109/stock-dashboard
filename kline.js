@@ -1,5 +1,5 @@
 // K 線圖分頁：QQQ、SPY、IWM 日線，美國線／K 線／收盤線，EMA、成交量、水平線
-// 資料來自 data/kline.json（由 scripts/update_kline.py 從 Yahoo Finance 抓）
+// 價格來自試算表「OHLC」分頁（TradingView 的數據，每天早上更新）；讀不到才用 data/kline.json（Yahoo）備援
 (async () => {
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -7,18 +7,6 @@ const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2)
 const f2 = v => v == null ? '—' : v.toFixed(2);
 const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
 
-// 價格：先用上次存在瀏覽器的資料秒開，再背景抓最新的 kline.json
-const RAW_KEY = 'stock-dashboard:kline-data', MARK_KEY = 'stock-dashboard:kline-marks';
-let RAW; try { RAW = JSON.parse(localStorage.getItem(RAW_KEY)); } catch (e) {}
-const rawFetch = fetch('data/kline.json?v=' + Date.now()).then(r => r.json()).catch(() => null);
-if (!RAW) {
-  RAW = await rawFetch;
-  if (!RAW) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
-  try { localStorage.setItem(RAW_KEY, JSON.stringify(RAW)); } catch (e) {}
-}
-$('status').textContent = `最新資料 ${RAW._updated}`;
-
-// 心得：讀試算表「心得」分頁（A 開盤日期，其他欄標題是代號），讀不到就不顯示
 const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
 function parseCSV(text) {
   const rows = []; let row = [], f = '', q = false;
@@ -33,6 +21,36 @@ function parseCSV(text) {
   if (f || row.length) { row.push(f); rows.push(row); }
   return rows;
 }
+const gviz = sheet => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&range=A1:Z&headers=1`;
+
+// 價格：先用上次存在瀏覽器的資料秒開，再背景抓試算表「OHLC」分頁；讀不到就用 kline.json 備援
+const RAW_KEY = 'stock-dashboard:kline-data', MARK_KEY = 'stock-dashboard:kline-marks';
+let RAW; try { RAW = JSON.parse(localStorage.getItem(RAW_KEY)); } catch (e) {}
+async function fetchOHLC() {  // OHLC 分頁：日期、QQQ／SPY／IWM 各開盤、最高、最低、收盤、成交量
+  const t = await fetch(gviz('OHLC')).then(r => r.text());
+  if (/^\s*</.test(t)) throw new Error('not csv');
+  const out = { QQQ: { name: 'QQQ', bars: [] }, SPY: { name: 'SPY', bars: [] }, IWM: { name: 'IWM', bars: [] } };
+  parseCSV(t).slice(1).forEach(r => {
+    const d = (r[0] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const n = i => { const x = parseFloat(r[i]); return isNaN(x) ? null : x; };
+    const bar = (o, h, l, c, v) => [d, n(o), n(h), n(l), n(c), n(v)];
+    const q = bar(1, 2, 3, 4, 5), s = bar(6, 7, 8, 9, 10), w = bar(11, 12, 13, 14, 15);
+    if ([...q.slice(1), ...s.slice(1), ...w.slice(1)].some(x => x == null)) return;
+    out.QQQ.bars.push(q); out.SPY.bars.push(s); out.IWM.bars.push(w);
+  });
+  if (!out.QQQ.bars.length) throw new Error('no bars');
+  out._updated = out.QQQ.bars[out.QQQ.bars.length - 1][0];
+  return out;
+}
+const rawFetch = fetchOHLC().catch(() => fetch('data/kline.json?v=' + Date.now()).then(r => r.json()).catch(() => null));
+if (!RAW) {
+  RAW = await rawFetch;
+  if (!RAW) { $('load').textContent = '讀不到價格資料，請重新整理。'; $('status').textContent = ''; return; }
+  try { localStorage.setItem(RAW_KEY, JSON.stringify(RAW)); } catch (e) {}
+}
+$('status').textContent = `最新資料 ${RAW._updated}`;
+
+// 心得：讀試算表「心得」分頁（A 開盤日期，其他欄標題是代號），讀不到就不顯示
 // 心得（NOTES.QQQ = Map(日期 → 心得)）與備註紀錄（EVENTS，三檔共用）：先用暫存，背景再讀試算表
 let NOTES = {}, EVENTS = new Map();
 function setMarks(m) {
@@ -40,7 +58,6 @@ function setMarks(m) {
   EVENTS = new Map(m.events || []);
 }
 try { setMarks(JSON.parse(localStorage.getItem(MARK_KEY)) || {}); } catch (e) {}
-const gviz = sheet => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&range=A1:Z&headers=1`;
 async function fetchMarks() {
   const [nt, ev] = await Promise.all([fetch(gviz('心得')).then(r => r.text()), fetch(gviz('備註紀錄')).then(r => r.text())]);
   if (/^\s*</.test(nt) || /^\s*</.test(ev)) throw new Error('not csv');
