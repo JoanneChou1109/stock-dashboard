@@ -340,8 +340,8 @@ function barBefore(ds) {  // 離 ds 最近、且不晚於 ds 的那根 K bar 的
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (BARS[mid].time <= ds) { ans = BARS[mid].time; lo = mid + 1; } else hi = mid - 1; }
   return ans;
 }
-function placeVline() {  // 游標停在月曆某天就顯示那天，否則顯示選中的那天；還沒發生的日期、或那天不在畫面上就先藏起來
-  const ds = HOV || SEL, vl = $('vline');
+function placeVline() {  // 只有游標停在月曆某天時才顯示那天的垂直虛線；離開月曆就藏起來，免得擋住 K 線影線
+  const ds = HOV, vl = $('vline');
   if (!ds || ds > TODAY) { vl.hidden = true; return; }
   const bar = barBefore(ds), x = bar ? ts.timeToCoordinate(bar) : null;
   if (x == null) { vl.hidden = true; return; }
@@ -360,7 +360,7 @@ $('calGrid').addEventListener('click', e => {
   const b = e.target.closest('.has'); if (!b) return;
   SEL = b.dataset.d; calUI(); showDay(SEL);
 });
-// 游標移到月曆的日子上，K 線圖對應的 K bar 就出現垂直虛線；移開就回到選中的那天
+// 游標移到月曆的日子上，K 線圖對應的 K bar 就出現垂直虛線；移開就消失
 $('calGrid').addEventListener('mouseover', e => {
   const el = e.target.closest('[data-d]'), ds = el ? el.dataset.d : null;
   if (ds === HOV) return; HOV = ds; requestAnimationFrame(placeVline);
