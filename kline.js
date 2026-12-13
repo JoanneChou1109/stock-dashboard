@@ -1,11 +1,16 @@
-// K 線圖分頁：QQQ、SPY、IWM 日線，美國線／K 線／收盤線，EMA、成交量、水平線
+// K 線圖分頁：QQQ、SPY、IWM 日線／週線，美國線／K 線／收盤線，EMA、成交量、水平線
 // 價格來自試算表「OHLC」分頁；讀不到才用 data/kline.json（Yahoo）備援
 (async () => {
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .9).toString(16).padStart(2, '0')).join('');
 const f2 = v => v == null ? '—' : v.toFixed(2);
-const SHOW = 252, MIN = 63;  // 顯示最近一年，最小縮到 3 個月
+const SHOW = 252, MIN = 63;  // 日線：顯示最近一年，最小縮到 3 個月
+const WMIN = 26;              // 週線：最小縮到半年（全部資料都畫出來）
+const isW = () => S.tf === 'W';
+const minBars = () => isW() ? WMIN : MIN, defRange = () => isW() ? 78 : 126;  // 打開時看的根數：日線半年、週線一年半
+// 日期所在那週的星期一（週線 K bar 的日期）
+const wkOf = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 
 const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
 function parseCSV(text) {
@@ -82,11 +87,22 @@ const SYMS = ['QQQ', 'SPY', 'IWM'];
 let SYM, BARS = [], N = 0, CLOSES = [], OFF = 0, idx = new Map();
 function loadData(s) {
   SYM = s;
-  const all = RAW[s].bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], vol: b[5] }));
-  CLOSES = all.map(b => b.close);              // 全部兩年拿來算 EMA（前一年當暖機）
-  OFF = Math.max(0, all.length - SHOW);
+  const days = RAW[s].bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], vol: b[5] }));
+  let all = days;
+  if (isW()) {  // 週線：同一週（週一到週五）的日 K 合成一根，日期用那週的星期一
+    all = [];
+    days.forEach(d => {
+      const w = wkOf(d.time), L = all[all.length - 1];
+      if (L && L.time === w) { L.high = Math.max(L.high, d.high); L.low = Math.min(L.low, d.low); L.close = d.close; L.vol += d.vol; }
+      else all.push({ ...d, time: w });
+    });
+  }
+  CLOSES = all.map(b => b.close);              // 全部資料拿來算 EMA（日線前一年當暖機）
+  OFF = isW() ? 0 : Math.max(0, all.length - SHOW);
   BARS = all.slice(OFF); N = BARS.length;
   idx = new Map(BARS.map((b, i) => [b.time, i]));
+  // 週線：每個交易日也對到它那週的 K bar，月曆、備註、心得才找得到位置
+  if (isW()) days.forEach(d => { const i = idx.get(wkOf(d.time)); if (i != null && !idx.has(d.time)) idx.set(d.time, i); });
 }
 
 const DEF = () => ({
@@ -104,6 +120,7 @@ if (!S || !Array.isArray(S.emas) || S.emas.length !== 5) S = DEF();
   S.emas.forEach((e, i) => { if (OLD[e.c] === i) e.c = D.emas[i].c; });
   if (S.up === '#4db8ff') S.up = D.up; if (S.dn === '#ff4f8b') S.dn = D.dn; }
 S.linesBy = S.linesBy || {};
+if (S.tf !== 'W') S.tf = 'D';
 const LN = () => (S.linesBy[SYM] ||= []);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -191,7 +208,8 @@ function makeMain() {
     : chart.addCustomSeries(ohlcView(), { autoscaleInfoProvider: FIXP, priceLineVisible: true, lastValueVisible: true });
   // 心得日期若比最新資料還新（例如今天還沒收盤），先放空白位置，點才有地方顯示
   const last = BARS[N - 1].time;
-  const future = markDates().filter(d => d > last).map(time => ({ time }));
+  const fd = markDates().filter(d => d > last && !(isW() && wkOf(d) === last));  // 週線：本週的心得落在最後一根上，不另外留位置
+  const future = [...new Set(fd.map(d => isW() ? wkOf(d) : d))].filter(d => d > last).map(time => ({ time }));
   main.setData((S.style === 'line' ? BARS.map(b => ({ time: b.time, value: b.close })) : BARS.map(({ vol, ...b }) => b)).concat(future));
   colors();
 }
@@ -204,7 +222,7 @@ function buildLegend() {
 }
 function legend(i) {
   const b = BARS[i], ch = i > 0 ? (b.close - BARS[i - 1].close) / BARS[i - 1].close * 100 : 0;
-  $('lgBar').innerHTML = `${b.time}　開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b>`;
+  $('lgBar').innerHTML = `${b.time}${isW() ? ' 當週' : ''}　開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b>`;
   if (EVENTS.has(b.time)) { const e = document.createElement('span'); e.className = 'kl-lg-ev'; e.textContent = '▼ ' + EVENTS.get(b.time); $('lgBar').append(e); }
   $('legend').querySelectorAll('.kl-lg').forEach(el => { el.querySelector('.v').textContent = f2(emaV[+el.dataset.k][i]); });
 }
@@ -225,13 +243,13 @@ const ts = chart.timeScale();
 const setRange = n => ts.setVisibleLogicalRange({ from: N - n - .5, to: N - 1 + 4 });
 ts.subscribeVisibleLogicalRangeChange(r => {
   if (!r) return; let { from, to } = r, fix = false;
-  if (to - from < MIN) { const c = (from + to) / 2; from = c - MIN / 2; to = c + MIN / 2; fix = true; }
+  const M = Math.min(minBars(), N); if (to - from < M) { const c = (from + to) / 2; from = c - M / 2; to = c + M / 2; fix = true; }
   if (to - from > N + 8) { from = -2; to = N + 6; fix = true; }
   if (from < -6) { const s = -6 - from; from += s; to += s; fix = true; }
   if (to > N + 20) { const s = to - (N + 20); from -= s; to -= s; fix = true; }
   if (fix) requestAnimationFrame(() => ts.setVisibleLogicalRange({ from, to }));
 });
-setRange(126);
+setRange(defRange());
 
 // EMA 設定
 function emaUI() {
@@ -349,8 +367,8 @@ function placeVline() {  // 只有游標停在月曆某天時才顯示那天的�
 }
 function showDay(ds) {  // 點了某天：圖上看不到那天就把圖移過去
   const i = idx.get(ds);
-  if (i != null && ts.timeToCoordinate(ds) == null) {
-    const r = ts.getVisibleLogicalRange(), w = r ? r.to - r.from : 126;
+  if (i != null && ts.timeToCoordinate(BARS[i].time) == null) {
+    const r = ts.getVisibleLogicalRange(), w = r ? r.to - r.from : defRange();
     ts.setVisibleLogicalRange({ from: i - w / 2, to: i + w / 2 });
   }
   if (i != null) legend(i);
@@ -382,7 +400,7 @@ function evUI() {
 }
 function placeEv() {
   $('evStrip').querySelectorAll('.kl-ev').forEach(b => {
-    const x = ts.timeToCoordinate(b.dataset.d); b.hidden = x == null; if (x != null) b.style.left = x + 'px';
+    const i = idx.get(b.dataset.d), x = i == null ? null : ts.timeToCoordinate(BARS[i].time); b.hidden = x == null; if (x != null) b.style.left = x + 'px';
   });
 }
 let evOn = null;
@@ -450,7 +468,7 @@ function go(s) {
   // 換代號時保留目前看的時間區間（各檔最後一天相同，所以從最右邊往回算的位置一樣）
   const r = N ? ts.getVisibleLogicalRange() : null, n0 = N;
   loadData(s); S.tab = s; save(); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1);
-  if (r) ts.setVisibleLogicalRange({ from: r.from - n0 + N, to: r.to - n0 + N }); else setRange(126);
+  if (r) ts.setVisibleLogicalRange({ from: r.from - n0 + N, to: r.to - n0 + N }); else setRange(defRange());
   notesUI();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.t));
@@ -459,10 +477,18 @@ $('tabs').addEventListener('keydown', e => {
   const k = SYMS.indexOf(SYM), n = SYMS[(k + (e.key === 'ArrowRight' ? 1 : SYMS.length - 1)) % SYMS.length];
   go(n); document.querySelector(`#tabs button[data-t=${n}]`).focus();
 });
+// 日線／週線切換（記在瀏覽器裡，下次打開沿用）
+const tfUI = () => document.querySelectorAll('#tfSel button').forEach(b => { const on = b.dataset.tf === S.tf; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+tfUI();
+document.querySelectorAll('#tfSel button').forEach(b => b.onclick = () => {
+  if (S.tf === b.dataset.tf) return; S.tf = b.dataset.tf; save(); tfUI();
+  FIX = null; const s0 = SYM; SYM = null; loadData(s0); header(); makeMain(); drawEmas(); linesUI(); hover = null; legend(N - 1);
+  setRange(defRange()); notesUI();
+});
 $('reset').onclick = () => {
-  const lines = S.linesBy; S = DEF(); S.linesBy = lines; S.tab = SYM;
+  const lines = S.linesBy, tf = S.tf; S = DEF(); S.linesBy = lines; S.tab = SYM; S.tf = tf;
   segUI(); makeMain(); emaUI(); drawEmas(); linesUI(); $('upC').value = S.up; $('dnC').value = S.dn;
-  volUI(); logUI(); legend(N - 1); setRange(126); save();
+  volUI(); logUI(); legend(N - 1); setRange(defRange()); save();
 };
 
 // 背景更新：價格或心得／備註有變才重畫
