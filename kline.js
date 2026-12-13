@@ -223,7 +223,6 @@ function buildLegend() {
 function legend(i) {
   const b = BARS[i], ch = i > 0 ? (b.close - BARS[i - 1].close) / BARS[i - 1].close * 100 : 0;
   $('lgBar').innerHTML = `${b.time}${isW() ? ' 當週' : ''}　開 <b>${f2(b.open)}</b> 高 <b>${f2(b.high)}</b> 低 <b>${f2(b.low)}</b> 收 <b>${f2(b.close)}</b> <b>${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</b>`;
-  if (EVENTS.has(b.time)) { const e = document.createElement('span'); e.className = 'kl-lg-ev'; e.textContent = '▼ ' + EVENTS.get(b.time); $('lgBar').append(e); }
   $('legend').querySelectorAll('.kl-lg').forEach(el => { el.querySelector('.v').textContent = f2(emaV[+el.dataset.k][i]); });
 }
 $('legend').addEventListener('click', e => {

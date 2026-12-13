@@ -306,7 +306,6 @@ button.kl-cal-day { cursor: pointer; }
 /* 月曆：滑過只是淡淡提示，選中的那天才是橘底橘框 */
 .kl-cal-day.has:hover { background: var(--surface); border-color: var(--border); }
 .kl-cal-day.on, .kl-cal-day.on:hover { background: rgba(240,160,32,.14); border-color: #f0a020; font-weight: 700; }
-.kl-lg-ev { margin-left: 10px; padding: 0 6px; border-radius: 4px; background: #555; color: #fff; font-weight: 600; }
 /* 備註：橫軸日期下方一排實心灰點 */
 #evStrip { height: 18px; border-top: 0; }
 .kl-ev { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: #555; cursor: pointer; }
