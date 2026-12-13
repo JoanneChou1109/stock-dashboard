@@ -267,7 +267,7 @@ $('emas').addEventListener('change', ev => {
 let drawing = false;
 function linesUI() {
   pls.forEach(x => main.removePriceLine(x));
-  pls = LN().map(v => main.createPriceLine({ price: v, color: '#000000', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
+  pls = LN().map(v => main.createPriceLine({ price: v, color: '#b0b0b0', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '' }));
   $('lines').innerHTML = LN().length
     ? LN().map((v, i) => `<span class="num">${f2(v)}<button data-i="${i}" aria-label="刪除 ${f2(v)} 線">✕</button></span>`).join('')
     : '<em>還沒有水平線。按「畫水平線」後點圖表上的價位；要刪除，點圖上那條線右邊的價格。</em>';
