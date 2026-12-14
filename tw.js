@@ -126,7 +126,24 @@ const DEF = () => ({ style: 'bar', tf: 'D', log: false, up: '#1565c0', dn: '#c21
   emas: [{ p: 10, c: '#222222', on: true }, { p: 20, c: '#e08a00', on: true }, { p: 50, c: '#7b3fbf', on: true },
          { p: 100, c: '#2e7d32', on: true }, { p: 200, c: '#c62828', on: true }] });
 let S = load('tw:chart', null); if (!S || !Array.isArray(S.emas) || S.emas.length !== 5) S = DEF();
-const saveS = () => store('tw:chart', S);
+// K 線顏色、均線（週期、顏色、開關）和 K 線圖分頁共用同一份設定，兩邊改了都會同步
+const KKEY = 'stock-dashboard:kline';
+function syncFromKline() {
+  const K = load(KKEY, null);
+  if (!K) return;
+  if (Array.isArray(K.emas) && K.emas.length) S.emas = K.emas.map(e => ({ p: e.p, c: e.c, on: e.on }));
+  if (K.up) S.up = K.up; if (K.dn) S.dn = K.dn;
+  if (typeof K.vol === 'boolean') S.vol = K.vol;
+}
+syncFromKline();
+const saveS = () => {
+  store('tw:chart', S);
+  const K = load(KKEY, null);
+  if (K) { K.emas = S.emas.map((e, i) => ({ ...(K.emas && K.emas[i] || {}), p: e.p, c: e.c, on: e.on })); store(KKEY, K); }
+};
+// 在別的分頁改了 K 線圖設定，回到這頁時重畫
+window.addEventListener('storage', e => { if (e.key === KKEY && N) { syncFromKline(); draw(); } });
+window.addEventListener('focus', () => { if (N) { const before = JSON.stringify([S.emas, S.up, S.dn, S.vol]); syncFromKline(); if (JSON.stringify([S.emas, S.up, S.dn, S.vol]) !== before) draw(); } });
 const isW = () => S.tf === 'W';
 
 let BARS = [], N = 0, CLOSES = [], OFF = 0, idx = new Map();
@@ -192,7 +209,7 @@ function draw() {
   else main.applyOptions(S.style === 'candle'
     ? { upColor: up, downColor: dn, borderUpColor: up, borderDownColor: dn, wickUpColor: up, wickDownColor: dn }
     : { upColor: up, downColor: dn });
-  volS.setData(BARS.map(b => ({ time: b.time, value: b.vol, color: dark(b.close >= b.open ? up : dn) })));
+  volS.setData(S.vol === false ? [] : BARS.map(b => ({ time: b.time, value: b.vol, color: dark(b.close >= b.open ? up : dn) })));
   emaS.forEach(s => chart.removeSeries(s)); emaS = []; emaV = [];
   S.emas.forEach(e => {
     const v = ema(e.p).slice(OFF); emaV.push(v);
