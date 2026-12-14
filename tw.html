@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台股 · 美股日誌</title>
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/icon-256.png">
+<link rel="stylesheet" href="style.css?v=20261214a">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="title">
+      <h1 class="brand"><img src="img/favicon-64.png" alt="" width="26" height="26">美股日誌</h1>
+      <span class="sub" id="status">讀取資料中…</span>
+    </div>
+    <nav class="pages" aria-label="分頁"><a href="./">總覽</a><a href="kline.html">K 線圖</a><a href="tw.html" aria-current="page">台股</a></nav>
+  </div>
+</header>
+
+<main class="wrap kl">
+  <div class="kl-head">
+    <div class="tw-title"><span class="tw-code num" id="code">—</span><span class="tw-name" id="name"></span></div>
+    <div><span class="kl-px num" id="last">—</span> <span class="kl-chg num" id="chg"></span></div>
+    <div class="kl-actions">
+      <span class="seg" id="tfSel" role="group" aria-label="週期"><button data-tf="D">日線</button><button data-tf="W">週線</button></span>
+      <span class="seg" id="styleSel" role="group" aria-label="圖表樣式"><button data-s="bar">美國線</button><button data-s="candle">K 線</button><button data-s="line">線</button></span>
+    </div>
+  </div>
+
+  <div class="tw-layout">
+    <div class="kl-chart card" id="kwrap">
+      <div class="kl-legend" id="legend"></div>
+      <div class="kl-load" id="load">載入圖表中…</div>
+      <div id="chart"></div>
+      <button class="kl-logq" id="logQ" aria-pressed="false" title="切換對數刻度">log</button>
+    </div>
+
+    <aside class="card tw-list" aria-labelledby="wlTitle">
+      <div class="tw-list-head">
+        <h2 id="wlTitle">觀察清單</h2>
+        <span class="tw-count" id="wlCount"></span>
+      </div>
+      <form class="tw-add" id="addForm" autocomplete="off">
+        <input id="addInput" list="twNames" inputmode="search" placeholder="輸入代號或名稱，例如 2330、台積電" aria-label="新增股票">
+        <button class="kl-btn" type="submit">＋ 新增</button>
+        <datalist id="twNames"></datalist>
+      </form>
+      <p class="tw-msg" id="addMsg" aria-live="polite"></p>
+      <div class="tw-cols"><span>代號</span><span>收盤</span><span>漲跌%</span></div>
+      <ul class="tw-rows" id="wl"></ul>
+      <p class="tw-foot">資料來源：FinMind（台股日線，未含除息還原，已處理分割）。清單存在這台裝置的瀏覽器。</p>
+    </aside>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="tw.js?v=20261214a"></script>
+</body>
+</html>
