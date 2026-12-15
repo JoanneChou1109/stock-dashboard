@@ -12,7 +12,7 @@ const minBars = () => isW() ? WMIN : MIN, defRange = () => isW() ? 78 : 126;  //
 // 日期所在那週的星期一（週線 K bar 的日期）
 const wkOf = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 
-const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
+const SHEET_ID = '1s1N_mQGqkIhArLLO_GXtBzMkdoiGwGYSti-a6XL581Y';  // 公開小表（用 IMPORTRANGE 從私人主表帶入）
 function parseCSV(text) {
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {

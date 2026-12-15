@@ -1,5 +1,5 @@
 /* ===== 設定：換試算表時只要改這裡 ===== */
-const SHEET_ID = '1f-WGM-KJcv1vp2tpbFk8gRkO1dSTacs4PjeGUHsPxqE';
+const SHEET_ID = '1s1N_mQGqkIhArLLO_GXtBzMkdoiGwGYSti-a6XL581Y';  // 公開小表（用 IMPORTRANGE 從私人主表帶入）
 const SOURCES = {
   stats:  { sheet: 'Statistics', range: 'A1:Z',     extra: '',          local: 'data/statistics.csv' },
   finviz: { sheet: 'Finviz',     range: 'A1:E',     extra: '',          local: 'data/finviz.csv' },
