@@ -80,14 +80,27 @@ figcaption > span:not(.seg) { display: block; font-weight: 400; font-size: 12px;
 .plot.tall { height: 360px; }
 
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
-.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-.kpi .k { font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
-.kpi .vrow { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; margin-top: 4px; }
-.kpi .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.kpi .d { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0;
+  display: grid; row-gap: 8px; }
+.kpi .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.kpi .k { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .k .stale { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.kpi .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi .d { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kpi .d.up { color: var(--up); }
 .kpi .d.down { color: var(--down); }
 .kpi .d.flat { color: var(--ink-2); }
+.kpi .spark { flex: 1 1 auto; min-width: 40px; max-width: 160px; height: 32px; display: block; overflow: visible; }
+.kpi .spark path { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.kpi .spark circle { fill: var(--ink); stroke: none; }
+@media (max-width: 480px) {
+  .kpi { padding: 10px 10px; row-gap: 6px; }
+  .kpi .row { gap: 6px; }
+  .kpi .k { font-size: 13px; flex-shrink: 0; }
+  .kpi .v { font-size: 17px; }
+  .kpi .d { font-size: 14px; }
+  .kpi .spark { min-width: 24px; height: 26px; }
+}
 .kpi .hint { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
 
 .table-wrap { overflow-x: auto; }

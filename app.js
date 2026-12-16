@@ -87,14 +87,18 @@ const col = (rows, i) => rows.map(r => num(r[i]));
 /* ---------- 重點數字 ---------- */
 // 順序即顯示順序；i 是 STAT_COLS 裡的位置
 const KPIS = [
+  // 第一排
   { name: 'QQQ', i: 1, dp: 2, mode: 'pct' },
   { name: 'SPY', i: 2, dp: 2, mode: 'pct' },
   { name: 'IWM', i: 3, dp: 2, mode: 'pct' },
-  { name: 'MMFD', i: 15, dp: 2, mode: 'pct', unit: '%' },  // 漲幅用百分比：(今日-昨日)/昨日
-  { name: '美元指數 DXY', i: 7, dp: 2, mode: 'pct' },
-  { name: '黃金', i: 8, dp: 1, mode: 'pct' },
   { name: '高收益債利差', i: 13, dp: 2, mode: 'abs', unit: '%', invert: true },  // 利差擴大對股市不利：上升紅、下降綠
+  // 第二排：市場廣度（漲幅用百分比：(今日-昨日)/昨日）
+  { name: 'MMFD', i: 15, dp: 2, mode: 'pct', unit: '%' },
+  { name: 'MMTW', i: 16, dp: 2, mode: 'pct', unit: '%' },
+  { name: 'MMFI', i: 5, dp: 2, mode: 'pct', unit: '%' },
+  { name: 'MMTH', i: 6, dp: 2, mode: 'pct', unit: '%' },
 ];
+const SPARK_DAYS = 21;  // 卡片小折線圖：最近一個月（約 21 個交易日）
 function lastTwo(k) {
   const out = [];
   for (let r = STATS.length - 1; r >= 0 && out.length < 2; r--) {
@@ -104,13 +108,29 @@ function lastTwo(k) {
   return out;
 }
 
-// 數值右邊放大字的漲跌：漲綠、跌紅（invert 的項目相反）
+// 最近一個月的小折線圖（SVG）；空格跳過
+function sparkline(k) {
+  const vals = STATS.slice(-SPARK_DAYS).map(r => num(r[k.i])).filter(v => v != null);
+  if (vals.length < 2) return '<span class="spark"></span>';
+  const W = 100, H = 32, P = 2;
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, j) => [
+    (j / (vals.length - 1)) * W,
+    P + (1 - (v - lo) / span) * (H - 2 * P),
+  ]);
+  const d = pts.map((p, j) => (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const [x, y] = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="${esc(k.name)} 近一個月走勢">
+    <path d="${d}" vector-effect="non-scaling-stroke"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// 上排：名稱｜數值；下排：近一個月折線圖｜漲跌（漲綠、跌紅，invert 的項目相反）
 function renderKpis() {
   const latest = STATS.length ? STATS[STATS.length - 1][0] : '';
   document.getElementById('kpis').innerHTML = KPIS.map(k => {
     const [a, b] = lastTwo(k);
-    if (!a) return `<div class="kpi"><div class="k"><span>${esc(k.name)}</span></div>
-      <div class="vrow"><span class="v">—</span></div><div class="hint">試算表還沒有資料</div></div>`;
+    if (!a) return `<div class="kpi"><div class="row"><span class="k">${esc(k.name)}</span><span class="v">—</span></div>
+      <div class="hint">試算表還沒有資料</div></div>`;
     let d = '', cls = 'flat';
     if (b) {
       const ch = k.mode === 'pct' ? (a.v / b.v - 1) * 100 : a.v - b.v;
@@ -119,9 +139,10 @@ function renderKpis() {
       cls = good > 0 ? 'up' : good < 0 ? 'down' : 'flat';
       d = `${dir > 0 ? '▲' : dir < 0 ? '▼' : '■'} ${sign(ch, 2, k.mode === 'pct' ? '%' : '')}`;
     }
-    const stale = a.date !== latest ? ` · ${md(a.date)}` : '';
-    return `<div class="kpi"><div class="k"><span>${esc(k.name)}${stale}</span></div>
-      <div class="vrow"><span class="v">${fmt(a.v, k.dp)}${k.unit || ''}</span><span class="d ${cls}">${d}</span></div></div>`;
+    const stale = a.date !== latest ? `<span class="stale"> · ${md(a.date)}</span>` : '';
+    return `<div class="kpi">
+      <div class="row"><span class="k">${esc(k.name)}${stale}</span><span class="v">${fmt(a.v, k.dp)}${k.unit || ''}</span></div>
+      <div class="row">${sparkline(k)}<span class="d ${cls}">${d}</span></div></div>`;
   }).join('');
 }
 
