@@ -4,7 +4,7 @@ const SOURCES = {
   stats:  { sheet: 'Statistics', range: 'A1:Z',     extra: '',          local: 'data/statistics.csv' },
   finviz: { sheet: 'Finviz',     range: 'A1:E',     extra: '',          local: 'data/finviz.csv' },
   etf:    { sheet: 'ETF',        range: 'A1:L',     extra: '&headers=1', local: 'data/etf.csv' },
-  notes:  { sheet: '心得',       range: 'A1:F',     extra: '&headers=1', local: 'data/notes.csv' },
+  notes:  { sheet: '心得',       range: 'A1:G',     extra: '&headers=1', local: 'data/notes.csv' },
   mr:     { sheet: 'Market Regime', range: 'A1:L', extra: '&headers=1', local: 'data/market_regime.csv' },
   cats:   { sheet: '備註紀錄',   range: 'A1:B',     extra: '&headers=1', local: 'data/catalysts.csv' },
   sectors:{ sheet: '漲跌幅 (%)', range: 'A1:AA100', extra: '&headers=1', local: 'data/sectors.csv' },
@@ -600,6 +600,10 @@ function renderNotes(rows) {
   if (!best) { el.innerHTML = '<h3>心得筆記</h3><p class="muted">目前沒有筆記。</p>'; return; }
   const lines = best.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const [title, ...items] = lines;
+  if (!items.length) {  // 只有一段文字：不當標題，直接當內文
+    el.innerHTML = `<h3>心得筆記</h3><p>${esc(title)}</p><p class="date">${esc(md(best.date))}</p>`;
+    return;
+  }
   el.innerHTML = `<h3>${esc(title)}</h3><ul>${items.map(l => {
     const m = l.match(/^【(.+?)】(.*)$/);
     return `<li>${m ? `<b>${esc(m[1])}</b>　${esc(m[2])}` : esc(l)}</li>`;
