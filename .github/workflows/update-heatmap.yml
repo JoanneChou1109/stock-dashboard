@@ -1,0 +1,36 @@
+# 每個交易日美股收盤後，抓整個 universe 的日線，更新族群熱力圖的資料 data/heatmap.json
+name: 更新族群熱力圖
+
+on:
+  schedule:
+    - cron: '45 22 * * 1-5'   # UTC 22:45 = 台灣隔天 06:45
+  workflow_dispatch:          # 也可以在 GitHub 網頁上手動按「Run workflow」
+  push:
+    branches: [main]
+    paths: ['scripts/update_heatmap.py', '.github/workflows/update-heatmap.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/update_heatmap.py
+      - name: 有新資料才 commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add data/heatmap.json
+          git diff --cached --quiet && echo "沒有新資料" && exit 0
+          git commit -m "自動更新族群熱力圖"
+          git pull --rebase origin main
+          git push
