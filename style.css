@@ -68,7 +68,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: 0.02em; }
 .seg { margin-top: 8px; flex-wrap: wrap; }
 .seg button { padding: 3px 10px; font-size: 12px; }
 
-section { margin-top: 28px; }
+section { margin-top: 12px; }  /* 區塊標題已隱藏，區塊間距和卡片間距一樣 */
 h2 { font-size: 16px; margin: 0 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
