@@ -505,10 +505,10 @@ function parseSectors(rows) {
 // RS 分數（1–99）：近 3 個月報酬 40%、6／9／12 個月各 20%，在全市場股票裡的百分位
 let HM, HM_U = 'w', HM_SORT = 'rank';
 const HM_OPEN = new Set();  // 展開成分股的族群
-const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52] };
-const HM_N = { d: 40, w: 26 };
-const HM_UNIT = { d: '日', w: '週' };
-const HM_DELTA = { d: 5, w: 4 };  // 最右欄：幾期前到現在的名次變化
+const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52], m: [6, 12, 24] };
+const HM_N = { d: 40, w: 26, m: 12 };
+const HM_UNIT = { d: '日', w: '週', m: '個月' };
+const HM_DELTA = { d: 5, w: 4, m: 3 };  // 最右欄：幾期前到現在的名次變化
 
 async function loadHeatmap() {
   try { HM = await (await fetch('data/heatmap.json', { cache: 'no-store' })).json(); } catch (e) { HM = null; }
@@ -563,6 +563,7 @@ function renderSectors() {
   hmControls();
   const box = document.getElementById('hm'), note = document.getElementById('hm-note');
   if (!HM) { box.innerHTML = `<p class="muted">${HM === undefined ? '讀取中…' : '熱力圖資料還沒準備好。'}</p>`; note.textContent = ''; return; }
+  if (!HM.dates[HM_U]) HM_U = 'w';  // 舊資料沒有月
   const all = HM.dates[HM_U], from = Math.max(0, all.length - HM_N[HM_U]);
   const dates = all.slice(from), L = dates.length, K = HM_DELTA[HM_U];
   const rows = hmRows(from).filter(r => r.rank.some(v => v != null));
@@ -580,9 +581,9 @@ function renderSectors() {
     rows.length = 0; [...gm.entries()].forEach(([g, rs]) => { rs[0].head = g || '其他'; rows.push(...rs); });
   }
 
-  const label = d => md(d);
+  const label = d => HM_U === 'm' ? d.slice(2, 7).replace('-', '/') : md(d);
   const every = Math.ceil(L / (box.clientWidth < 600 ? 6 : 13));
-  const U = HM_UNIT[HM_U];
+  const U = HM_UNIT[HM_U], U1 = { d: '日', w: '週', m: '月' }[HM_U];
   const canOpen = !isEtf(SEC_LEVEL);
   // 三角形一欄、數字一欄，每列寬度一樣，三角形才會對齊
   const arrow = v => v == null ? '' : `<span class="dl ${v > 0 ? 'hm-up' : v < 0 ? 'hm-down' : 'muted'}"><i>${v > 0 ? '▲' : v < 0 ? '▼' : ''}</i><b>${v ? Math.abs(v) : '—'}</b></span>`;
@@ -620,8 +621,8 @@ function renderSectors() {
   box.scrollLeft = box.scrollWidth;  // 預設看最新的一期
   document.getElementById('hm-sub').textContent = `資料到 ${HM._updated}`;
   note.textContent = (canOpen
-    ? `每格＝該${U}最後一個交易日的族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；灰色斜線＝有 RS 分數的成分股不足 3 檔，無法排名。點族群名稱可展開成分股，成分股的格子是 RS 分數（1–99）。`
-    : `每格＝該${U}最後一個交易日，這檔 ETF 在清單裡的 RS 名次（1 = 最強）。`) +
+    ? `每格＝該${U1}最後一個交易日的族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；灰色斜線＝有 RS 分數的成分股不足 3 檔，無法排名。點族群名稱可展開成分股，成分股的格子是 RS 分數（1–99）。`
+    : `每格＝該${U1}最後一個交易日，這檔 ETF 在清單裡的 RS 名次（1 = 最強）。`) +
     `RS 分數：近 3 個月報酬佔 40%、6／9／12 個月各佔 20%，在全市場 ${HM.base ? HM.base.toLocaleString() + ' 檔' : ''}股票（市值 10 億美元以上、股價 10 元以上、均量 20 萬股以上，加上自訂清單）裡的百分位。` +
     (SEC_LEVEL === 'industry' ? '官方產業依 Nasdaq 的產業分類，成分股不足 3 檔的產業不列。' : '') +
     (HM.pending ? `（全市場股價還在分批下載，尚缺 ${HM.pending} 檔，這幾天名次可能小幅變動。）` : '') +

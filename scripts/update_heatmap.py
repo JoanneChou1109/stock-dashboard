@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHEET_ID = '1s1N_mQGqkIhArLLO_GXtBzMkdoiGwGYSti-a6XL581Y'  # 公開小表
 OUT = ROOT / 'data' / 'heatmap.json'
 CACHE = ROOT / 'cache' / 'prices.json.gz'
-KEEP = {'d': 60, 'w': 52}            # 熱力圖最多顯示幾期
+KEEP = {'d': 60, 'w': 52, 'm': 24}   # 熱力圖最多顯示幾期（月：股價存 3 年，扣掉 RS 要回看的 1 年，最多約 24 個月）
 LOOKBACK = [(63, .4), (126, .2), (189, .2), (252, .2)]  # 交易日數、權重
 MIN_HISTORY = 63                     # 上市不滿 3 個月不給 RS
 MIN_MEMBERS = 3                      # 族群至少幾檔有 RS 才排名
@@ -253,14 +253,15 @@ syms = sorted((base_set | etf_syms) & set(px))
 def period_ends(kind):
     if kind == 'd':
         return days
+    key = (lambda d: d[:7]) if kind == 'm' else (lambda d: datetime.date.fromisoformat(d).isocalendar()[:2])
     ends = {}
     for d in days:
-        ends[datetime.date.fromisoformat(d).isocalendar()[:2]] = d
+        ends[key(d)] = d
     return [ends[k] for k in sorted(ends)]
 
 
 dates = {k: period_ends(k)[-n:] for k, n in KEEP.items()}
-need = sorted(set(dates['d']) | set(dates['w']))
+need = sorted(set().union(*dates.values()))
 idx = {d: i for i, d in enumerate(days)}
 
 series, first = {}, {}
