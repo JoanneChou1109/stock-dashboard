@@ -554,6 +554,11 @@ function hmControls() {
 }
 
 function renderSectors() {
+  // 還沒有官方產業資料就先不顯示那個按鈕
+  const hasInd = !!(HM && HM.industry && Object.keys(HM.industry).length);
+  const indBtn = document.querySelector('#sec-levels [data-level=industry]');
+  if (indBtn) indBtn.hidden = !hasInd;
+  if (SEC_LEVEL === 'industry' && !hasInd) SEC_LEVEL = 'big';
   document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.classList.toggle('on', b.dataset.level === SEC_LEVEL));
   hmControls();
   const box = document.getElementById('hm'), note = document.getElementById('hm-note');

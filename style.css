@@ -403,7 +403,7 @@ button.hm-name { background: none; border: 0; padding: 0; cursor: pointer; text-
 button.hm-name:hover { color: var(--accent); }
 .hm-name .tw { color: var(--ink-2); width: 10px; font-size: 10px; }
 .hm-name .cnt { color: var(--ink-2); font-size: 11px; }
-table.hm tr.mem .nm { padding-left: 22px; font-size: 12px; color: var(--ink-2); }
+table.hm tr.mem .nm { padding-left: 14px; font-size: 12px; color: var(--ink-2); }
 table.hm tr.mem .hm-name { color: var(--ink-2); }
 table.hm tr.mem td.c { height: 18px; font-size: 10px; }
 .hm-note { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
