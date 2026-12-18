@@ -260,13 +260,29 @@ function renderTimeCharts() {
     { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
 
-  // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走
-  line('c-breadth', rows, [
-    { label: 'MMFD', data: col(rows, 15), color: '--s3' },
-    { label: 'MMTW', data: col(rows, 16), color: '--s4' },
-    { label: 'MMFI', data: col(rows, 5), color: '--s1' },
-    { label: 'MMTH', data: col(rows, 6), color: '--s2' },
-  ], { suffix: '%' });
+  // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走。QQQ 用右軸（股價）
+  {
+    const o = baseOptions({ suffix: '%', legend: true });
+    o.scales.y1 = {
+      position: 'right', beginAtZero: false, grace: '5%', grid: { display: false }, border: { display: false },
+      title: { display: true, text: 'QQQ（$）', color: css('--ink-2') },
+      ticks: { color: css('--ink-2'), maxTicksLimit: 6, callback: v => '$' + fmt(v, 0) },
+    };
+    o.plugins.tooltip.callbacks.label = c =>
+      ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw) + '%'}`;
+    const ds = (label, data, color, axis = 'y', extra = {}) => ({
+      label, data, yAxisID: axis, borderColor: color, backgroundColor: color,
+      borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+      pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true, ...extra,
+    });
+    draw('c-breadth', { type: 'line', data: { labels: rows.map(r => md(r[0])), datasets: [
+      ds('MMFD', col(rows, 15), css('--s3')),
+      ds('MMTW', col(rows, 16), css('--s4')),
+      ds('MMFI', col(rows, 5), css('--s1')),
+      ds('MMTH', col(rows, 6), css('--s2')),
+      ds('QQQ（右軸）', col(rows, 1), css('--ink'), 'y1', { borderWidth: 2.5, order: -1 }),
+    ] }, options: o });
+  }
   dual('c-dxygold', rows,
     { label: 'DXY', i: 7, title: 'DXY', tick: v => fmt(v, 0), tip: v => fmt(v) },
     { label: '黃金', i: 8, title: '黃金（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v, 1) });
