@@ -386,15 +386,15 @@ button.kl-cal-day { cursor: pointer; }
 .hm-key i.up { background: var(--hm-up); } .hm-key i.down { background: var(--hm-down); }
 .hm-key i.na { background: repeating-linear-gradient(45deg, var(--grid) 0 2px, transparent 2px 4px); border: 1px solid var(--grid); }
 .hm-scroll { overflow: auto; max-height: 720px; margin-top: 10px; -webkit-overflow-scrolling: touch; }
-table.hm { border-collapse: separate; border-spacing: 0; font-size: 11px; width: max-content; min-width: 100%; }
+table.hm { border-collapse: separate; border-spacing: 0; font-size: 11px; width: 100%; table-layout: auto; }
 table.hm th, table.hm td { border: 0; padding: 0; white-space: nowrap; }
 table.hm thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; color: var(--ink-2); font-weight: 400; font-size: 11px; height: 20px; text-align: left; }
-table.hm .nm { position: sticky; left: 0; background: var(--surface); z-index: 1; text-align: left; padding-right: 8px; font-size: 13px; }
+table.hm .nm { position: sticky; left: 0; background: var(--surface); z-index: 1; text-align: left; padding-right: 8px; font-size: 13px; width: 1%; }
 table.hm thead .nm { z-index: 3; }
-table.hm td.c { width: 38px; min-width: 38px; height: 22px; text-align: center; border-radius: 0; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--page); }
+table.hm td.c { min-width: 28px; height: 22px; text-align: center; border-radius: 0; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--page); }
 table.hm td.c.na { background: repeating-linear-gradient(45deg, var(--grid) 0 2px, transparent 2px 5px); }
-table.hm th.dt { width: 38px; min-width: 38px; }
-table.hm .cum { position: sticky; right: 0; z-index: 1; min-width: 58px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 0; background-color: var(--surface); border-left: 6px solid var(--surface) !important; }
+table.hm th.dt { min-width: 28px; overflow: visible; }
+table.hm .cum { position: sticky; right: 0; z-index: 1; width: 1%; min-width: 52px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 0; background-color: var(--surface); border-left: 6px solid var(--surface) !important; }
 table.hm thead .cum { z-index: 3; color: var(--ink-2); font-weight: 400; }
 table.hm tr.gh td { position: sticky; left: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 10px 0 2px; text-align: left; background: var(--surface); }
 .hm-name { display: inline-flex; align-items: baseline; gap: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font: inherit; color: var(--ink); }
