@@ -380,7 +380,6 @@ const catLinesPlugin = {
 function renderDist(rows, items) {
   const o = baseOptions({ suffix: '%', zero: true });
   o.scales.x.ticks.maxTicksLimit = document.getElementById('c-pa').parentElement.clientWidth < 520 ? 4 : 8;
-  o.plugins.catalysts = { show: PA_CAT, items };
   o.plugins.tooltip.callbacks = {
     title: c => rows[c[0].dataIndex].date,
     label: c => ` ${c.dataset.label}：${sign(c.raw, 2, '%')}`,
@@ -400,7 +399,7 @@ function renderDist(rows, items) {
       borderWidth: 1.5, borderDash: [6, 4], tension: 0, pointHoverRadius: 0, fill: false });
     datasets.push(qd('上四分位', 'qHi'), qd('下四分位', 'qLo'));
   }
-  draw('c-dist', { type: 'line', data: { labels: rows.map(r => md(r.date)), datasets }, options: o, plugins: [catalystPlugin] });
+  draw('c-dist', { type: 'line', data: { labels: rows.map(r => md(r.date)), datasets }, options: o });
   document.getElementById('c-dist').onmouseleave = () => paReadout(rows[rows.length - 1]);
 }
 
