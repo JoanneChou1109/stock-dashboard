@@ -403,14 +403,16 @@ button.hm-name { background: none; border: 0; padding: 0; cursor: pointer; text-
 button.hm-name:hover { color: var(--accent); }
 .hm-name .tw { color: var(--ink-2); width: 10px; font-size: 10px; }
 .hm-name .cnt { color: var(--ink-2); font-size: 11px; }
-table.hm tr.mem .nm { padding-left: 14px; font-size: 12px; color: var(--ink-2); }
+table.hm tr.mem .nm { font-size: 12px; color: var(--ink-2); }
+table.hm tr.mem .hm-name { padding-left: 18px; }  /* 縮排放在名稱框裡，黑底才會和族群名稱一樣寬 */
 table.hm tr.mem .hm-name { color: var(--ink-2); }
 table.hm tr.mem td.c { height: 18px; font-size: 10px; }
 .hm-note { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
 @media (max-width: 760px) {
   .hm-key { margin-left: 0; }
   table.hm .nm { font-size: 12px; }
-  .hm-name { max-width: 96px; }
+  table.hm .nm { max-width: 110px; }
+  table.hm .nm .hm-name { overflow: hidden; }
 }
 table.hm .cum .hm-up { color: var(--up); } table.hm .cum .hm-down { color: var(--down); }
 table.hm td.cum { font-size: 12px; }
@@ -422,7 +424,8 @@ table.hm th.dt:hover { color: var(--ink); background: var(--grid); }
 table.hm th.dt.sel { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
 table.hm td.c.sel { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
 /* 游標停在某一列時，該列名稱變深灰底白字 */
-table.hm .hm-name { padding: 1px 4px; margin-left: -4px; border-radius: 3px; }
+/* 名稱框撐滿整個名稱欄（以最寬的名稱為準），游標停留時每列的黑底一樣寬 */
+table.hm .hm-name { display: flex; box-sizing: border-box; width: calc(100% + 4px); max-width: none; padding: 1px 4px; margin-left: -4px; border-radius: 3px; }
 table.hm tbody tr:hover .hm-name,
 table.hm tbody tr:hover .hm-name .cnt,
 table.hm tbody tr:hover .hm-name .tw { background-color: #3d3d3d; color: #fff; }
