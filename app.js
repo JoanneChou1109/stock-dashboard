@@ -380,7 +380,7 @@ const catLinesPlugin = {
 function renderDist(rows, items) {
   const o = baseOptions({ suffix: '%', zero: true });
   o.scales.x.ticks.maxTicksLimit = document.getElementById('c-pa').parentElement.clientWidth < 520 ? 4 : 8;
-  o.plugins.catLines = { show: PA_CAT, items };
+  o.plugins.catalysts = { show: PA_CAT, items };
   o.plugins.tooltip.callbacks = {
     title: c => rows[c[0].dataIndex].date,
     label: c => ` ${c.dataset.label}：${sign(c.raw, 2, '%')}`,
@@ -400,49 +400,70 @@ function renderDist(rows, items) {
       borderWidth: 1.5, borderDash: [6, 4], tension: 0, pointHoverRadius: 0, fill: false });
     datasets.push(qd('上四分位', 'qHi'), qd('下四分位', 'qLo'));
   }
-  draw('c-dist', { type: 'line', data: { labels: rows.map(r => md(r.date)), datasets }, options: o, plugins: [catLinesPlugin] });
+  draw('c-dist', { type: 'line', data: { labels: rows.map(r => md(r.date)), datasets }, options: o, plugins: [catalystPlugin] });
   document.getElementById('c-dist').onmouseleave = () => paReadout(rows[rows.length - 1]);
 }
 
-// 在圖上畫事件：上方標籤（自動分行避免重疊）＋虛線＋收盤價上的圓點
+// 事件：畫成橫軸上的圓點（同一天多個事件合成一點），游標移到點上才顯示內容
 const catalystPlugin = {
   id: 'catalysts',
+  afterEvent(chart, args, opts) {
+    if (!opts.show || !opts.items.length) return;
+    const e = args.event, { chartArea: area, scales: { x } } = chart;
+    let hit = null;
+    if (e.type !== 'mouseout' && Math.abs(e.y - area.bottom) <= 12) {
+      let best = 9;
+      for (const g of catGroups(opts.items)) {
+        const d = Math.abs(x.getPixelForValue(g.index) - e.x);
+        if (d < best) { best = d; hit = g.index; }
+      }
+    }
+    if (hit !== chart.$catHover) { chart.$catHover = hit; args.changed = true; }
+  },
   afterDatasetsDraw(chart, _args, opts) {
     if (!opts.show || !opts.items.length) return;
-    const { ctx, chartArea: area, scales: { x, y } } = chart;
+    const { ctx, chartArea: area, scales: { x } } = chart;
     const color = css('--cat'), bg = css('--cat-bg'), ink = css('--ink');
+    const groups = catGroups(opts.items);
     ctx.save();
-    ctx.font = '600 11px ' + Chart.defaults.font.family;
-    const H = 18, GAP = 4, PADX = 7, MAXW = opts.narrow ? 74 : 104, rowsEnd = [];
-    const fit = t => {
-      if (ctx.measureText(t).width + PADX * 2 <= MAXW) return t;
-      while (t.length > 1 && ctx.measureText(t + '…').width + PADX * 2 > MAXW) t = t.slice(0, -1);
-      return t + '…';
-    };
-    opts.items.forEach(it => {
-      const px = x.getPixelForValue(it.index), py = y.getPixelForValue(it.close);
-      const text = fit(it.label), w = Math.min(MAXW, ctx.measureText(text).width + PADX * 2);
-      let left = Math.max(area.left, Math.min(px - w / 2, area.right - w));
-      let row = rowsEnd.findIndex(end => left > end + GAP);
-      if (row === -1) row = rowsEnd.length < opts.maxRows ? rowsEnd.length : opts.maxRows - 1;
-      rowsEnd[row] = left + w;
-      const top = area.top - opts.labelSpace + row * (H + GAP);
-      // 虛線
-      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(px, top + H); ctx.lineTo(px, py); ctx.stroke();
-      ctx.setLineDash([]);
-      // 標籤
-      ctx.fillStyle = bg; ctx.strokeStyle = color; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(left, top, w, H, 5); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = ink; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-      ctx.fillText(text, left + w / 2, top + H / 2 + 0.5);
-      // 圓點
+    groups.forEach(g => {
+      const px = x.getPixelForValue(g.index), on = chart.$catHover === g.index;
       ctx.fillStyle = color; ctx.strokeStyle = css('--surface'); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, area.bottom, on ? 6 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     });
+    const g = groups.find(g => g.index === chart.$catHover);
+    if (g) {
+      const px = x.getPixelForValue(g.index);
+      // 虛線往上指到那一天
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom - 7); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      // 內容框：放在點的正上方
+      ctx.font = '600 12px ' + Chart.defaults.font.family;
+      const lines = [g.date, ...g.labels], LH = 17, PX = 9, PY = 6;
+      const w = Math.min(280, Math.max(...lines.map(t => ctx.measureText(t).width)) + PX * 2);
+      const h = lines.length * LH + PY * 2;
+      const left = Math.max(area.left, Math.min(px - w / 2, area.right - w)), top = area.bottom - 12 - h;
+      ctx.fillStyle = bg; ctx.strokeStyle = color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(left, top, w, h, 6); ctx.fill(); ctx.stroke();
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      lines.forEach((t, k) => {
+        ctx.fillStyle = k ? ink : css('--ink-2');
+        ctx.font = (k ? '600 ' : '400 ') + '12px ' + Chart.defaults.font.family;
+        ctx.fillText(t, left + PX, top + PY + LH * k + LH / 2, w - PX * 2);
+      });
+    }
     ctx.restore();
   },
 };
+function catGroups(items) {
+  const m = new Map();
+  items.forEach(it => {
+    const g = m.get(it.index) || { index: it.index, date: it.date, labels: [] };
+    g.labels.push(it.label); m.set(it.index, g);
+  });
+  return [...m.values()];
+}
 
 function renderPA() {
   if (!MR.length) return;
@@ -460,14 +481,13 @@ function renderPA() {
   items.forEach(it => evAt.set(it.index, [...(evAt.get(it.index) || []), it.label]));
 
   const narrow = document.getElementById('c-pa').parentElement.clientWidth < 520;
-  const maxRows = narrow ? 6 : 4, labelSpace = PA_CAT && items.length ? maxRows * 22 + 6 : 0;
   const o = baseOptions({ dp: 2 });
-  o.layout = { padding: { top: labelSpace + 4 } };
+  o.layout = { padding: { top: 4, bottom: 0 } };
   o.scales.y.beginAtZero = false;
   o.scales.y.grace = '4%';
   o.scales.y.ticks.callback = v => '$' + fmt(v, 0);
   o.scales.x.ticks.maxTicksLimit = document.getElementById('c-pa').parentElement.clientWidth < 520 ? 4 : 8;
-  o.plugins.catalysts = { show: PA_CAT, items, maxRows, labelSpace, narrow };
+  o.plugins.catalysts = { show: PA_CAT, items };
   o.plugins.tooltip.callbacks = {
     title: c => rows[c[0].dataIndex].date,
     label: c => ` ${c.dataset.label}：$${fmt(c.raw)}`,
