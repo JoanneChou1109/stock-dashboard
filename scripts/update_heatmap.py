@@ -25,8 +25,11 @@ MIN_HISTORY = 63                     # 上市不滿 3 個月不給 RS
 MIN_MEMBERS = 3                      # 族群至少幾檔有 RS 才排名
 MIN_CAP, MIN_PRICE, MIN_VOL = 1e9, 10, 200_000
 MAX_FULL = 800                       # 每次最多幾檔新股票抓 3 年歷史
-UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36',
-      'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9'}
+UA = {'User-Agent': 'Mozilla/5.0'}  # Yahoo、Google 用簡單的 UA（完整瀏覽器 UA 沒帶 cookie 反而會被 Yahoo 擋）
+NASDAQ_UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36',
+             'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9',
+             'Origin': 'https://www.nasdaq.com', 'Referer': 'https://www.nasdaq.com/'}
+MIN_DOLLAR_VOL = 20e6  # 拿不到市值時（備用清單），改用 50 日平均成交金額 2000 萬美元以上
 SECTOR_ZH = {
     'Technology': '科技', 'Health Care': '醫療保健', 'Finance': '金融', 'Consumer Discretionary': '非必需消費',
     'Consumer Staples': '必需消費', 'Industrials': '工業', 'Energy': '能源', 'Utilities': '公用事業',
@@ -34,8 +37,8 @@ SECTOR_ZH = {
 }
 
 
-def get(url, timeout=60):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
+def get(url, timeout=60, headers=UA):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout).read()
 
 
 def sheet(name, rng):
@@ -147,9 +150,10 @@ print('cache:', len(px), 'tickers')
 
 # ---------- 全市場清單（Nasdaq，含 NYSE）----------
 BAD = ('warrant', ' right', ' unit', 'preferred', ' notes', 'debenture', 'depositary share representing', 'subordinated')
-market = []  # [代號, 產業大類, 產業]
+market = []  # [代號, 產業大類, 產業]；備用清單沒有產業別
+has_cap = True
 try:
-    rows = json.loads(get('https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true'))['data']['rows']
+    rows = json.loads(get('https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true', 90, NASDAQ_UA))['data']['rows']
     for r in rows:
         try:
             cap = float(r.get('marketCap') or 0)
@@ -163,8 +167,28 @@ try:
     print('Nasdaq 篩選：', len(rows), '→', len(market))
     cache['market'] = market
 except Exception as e:  # noqa: BLE001
-    market = cache.get('market') or []
-    print('Nasdaq 清單抓不到，用快取：', len(market), e)
+    print('Nasdaq 篩選資料抓不到：', e)
+    if cache.get('market'):
+        market = cache['market']
+        print('用快取的全市場清單：', len(market))
+    else:  # 備用：Nasdaq Trader 公開的上市代號清單（沒有市值、產業別）
+        has_cap = False
+        try:
+            for url, col in (('https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt', 0),
+                             ('https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt', 0)):
+                lines = get(url, 60).decode('utf-8', 'ignore').splitlines()
+                head = lines[0].split('|')
+                for ln in lines[1:]:
+                    f = dict(zip(head, ln.split('|')))
+                    sym = clean(f.get('Symbol') or f.get('ACT Symbol') or '')
+                    name = (f.get('Security Name') or '').lower()
+                    if (not sym or f.get('ETF') == 'Y' or f.get('Test Issue') == 'Y' or '$' in sym
+                            or any(b in name for b in BAD) or 'common' not in name and 'ordinary' not in name and 'class' not in name and 'depositary' not in name):
+                        continue
+                    market.append([sym, '', ''])
+            print('備用清單（Nasdaq Trader）：', len(market))
+        except Exception as e2:  # noqa: BLE001
+            print('備用清單也抓不到：', e2)
 
 custom = {s[2] for s in stocks}
 etf_syms = {e[2] for e in etf + etf_all}
@@ -185,6 +209,8 @@ try:
             full += 1
             rng = '3y'
         else:
+            if age <= 7 and s not in custom and s not in etf_syms and s != 'SPY' and vol.get(s, 0) < MIN_VOL:
+                continue  # 流動性不夠的股票一週才更新一次
             rng = '5d' if age <= 6 else '1mo' if age <= 25 else '3y'
         got = fetch(s, rng)
         if got:
@@ -210,7 +236,16 @@ if len(days) < 300:
     raise SystemExit('SPY 資料不足，不更新')
 
 # RS 比較基準：自訂題材的股票 ＋ 全市場裡流動性夠的股票
-base_syms = sorted((custom | {s for s in market_syms if vol.get(s, 0) >= MIN_VOL}) & set(px))
+def liquid(s):
+    if vol.get(s, 0) < MIN_VOL:
+        return False
+    if has_cap:
+        return True
+    last = px.get(s) and px[s][max(px[s])]
+    return bool(last) and last >= MIN_PRICE and last * vol[s] >= MIN_DOLLAR_VOL
+
+
+base_syms = sorted((custom | {s for s in market_syms if liquid(s)}) & set(px))
 base_set = set(base_syms)
 syms = sorted((base_set | etf_syms) & set(px))
 
@@ -293,7 +328,7 @@ def groups(rows, min_n, extra=None):
 
 big_of = {s[1]: s[0] for s in stocks}
 sector_of = {m[2]: SECTOR_ZH.get(m[1], m[1]) for m in market}
-industry = groups([(m[2], m[0]) for m in market if m[0] in base_set], MIN_MEMBERS,
+industry = groups([(m[2], m[0]) for m in market if m[0] in base_set and m[2]], MIN_MEMBERS,
                   lambda g, ts: {'big': sector_of.get(g, ''), 'm': sorted(ts)})
 shown = custom | etf_syms | {t for g in industry.values() for t in g['m']}
 
