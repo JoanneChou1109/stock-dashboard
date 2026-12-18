@@ -413,3 +413,6 @@ table.hm tr.mem td.c { height: 18px; font-size: 10px; }
 }
 table.hm .cum .hm-up { color: var(--up); } table.hm .cum .hm-down { color: var(--down); }
 table.hm td.cum { font-size: 12px; }
+table.hm .cum .dl { display: inline-grid; grid-template-columns: 12px 2.2em; align-items: center; text-align: left; }
+table.hm .cum .dl i { font-style: normal; font-size: 11px; }
+table.hm .cum .dl b { font-weight: 600; }

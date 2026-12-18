@@ -578,7 +578,8 @@ function renderSectors() {
   const every = Math.ceil(L / (box.clientWidth < 600 ? 6 : 13));
   const U = HM_UNIT[HM_U];
   const canOpen = !isEtf(SEC_LEVEL);
-  const arrow = v => v == null ? '' : v > 0 ? `<span class="hm-up">▲${v}</span>` : v < 0 ? `<span class="hm-down">▼${-v}</span>` : '<span class="muted">—</span>';
+  // 三角形一欄、數字一欄，每列寬度一樣，三角形才會對齊
+  const arrow = v => v == null ? '' : `<span class="dl ${v > 0 ? 'hm-up' : v < 0 ? 'hm-down' : 'muted'}"><i>${v > 0 ? '▲' : v < 0 ? '▼' : ''}</i><b>${v ? Math.abs(v) : '—'}</b></span>`;
   const rankCell = (r, j) => {
     const v = r.rank[j], t = v == null || counts[j] < 2 ? null : (v - 1) / (counts[j] - 1);
     const tip = v == null ? `${r.name} · ${dates[j]}：無法排名（有 RS 分數的成分股不足 3 檔）`
