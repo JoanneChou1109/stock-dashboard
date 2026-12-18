@@ -437,3 +437,5 @@ figcaption .cap-info .cd { font-weight: 600; color: var(--ink); }
 figcaption .cap-info .ci { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 figcaption .cap-info .ci i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 figcaption .cap-info b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pa-readout .ev { color: var(--cat); font-weight: 600; }

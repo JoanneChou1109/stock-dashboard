@@ -207,7 +207,30 @@ function draw(id, config) {
       box.append(lab);
     });
   } else if (box) box.remove();
+  captionTooltip(canvas, config);
   charts[id] = new Chart(canvas, config);
+}
+
+/* 說明不蓋在圖上：游標指到的數值改顯示在卡片標題右邊（沿用各圖原本的 tooltip 文字） */
+function captionTooltip(canvas, config) {
+  const tip = config.options?.plugins?.tooltip;
+  if (!tip || tip.external) return;
+  tip.enabled = false;
+  const fig = canvas.closest('figure');
+  const cap = fig?.querySelector(':scope > figcaption');
+  if (!cap) return;  // QQQ 價格與偏離度圖：標題右邊已有自己的讀數
+  const info = cap.querySelector('.cap-info') || cap.appendChild(Object.assign(document.createElement('span'), { className: 'cap-info' }));
+  info.innerHTML = '';
+  tip.external = ({ tooltip }) => {
+    if (!tooltip.opacity || !tooltip.body?.length) { info.innerHTML = ''; return; }
+    const items = tooltip.body.map((b, i) => {
+      const line = b.lines.join(' ').trim(), k = line.indexOf('：');
+      if (k < 0 || line.endsWith('—')) return '';
+      const c = tooltip.labelColors[i]?.borderColor;
+      return `<span class="ci"><i style="background:${c}"></i>${esc(line.slice(0, k))} <b>${esc(line.slice(k + 1))}</b></span>`;
+    }).join('');
+    info.innerHTML = `<span class="cd">${esc(tooltip.title?.[0] || '')}</span>${items}`;
+  };
 }
 
 function line(id, rows, series, opts = {}) {
@@ -268,16 +291,8 @@ function renderTimeCharts() {
       title: { display: true, text: 'QQQ（$）', color: css('--ink-2') },
       ticks: { color: css('--ink-2'), maxTicksLimit: 6, callback: v => '$' + fmt(v, 0) },
     };
-    // 說明不蓋在圖上：改成顯示在標題「市場廣度」右邊
-    const cap = document.querySelector('#c-breadth').closest('figure').querySelector('figcaption');
-    const info = cap.querySelector('.cap-info') || cap.appendChild(Object.assign(document.createElement('span'), { className: 'cap-info' }));
-    o.plugins.tooltip = { enabled: false, mode: 'index', intersect: false, external: ({ tooltip }) => {
-      if (!tooltip.opacity || !tooltip.dataPoints?.length) { info.innerHTML = ''; return; }
-      const items = tooltip.dataPoints.filter(p => p.raw != null).map(p =>
-        `<span class="ci"><i style="background:${p.dataset.borderColor}"></i>${esc(p.dataset.label)} ` +
-        `<b>${p.dataset.yAxisID === 'y1' ? '$' + fmt(p.raw) : fmt(p.raw) + '%'}</b></span>`).join('');
-      info.innerHTML = `<span class="cd">${esc(tooltip.title?.[0] || '')}</span>${items}`;
-    } };
+    o.plugins.tooltip.callbacks.label = c =>
+      ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw) + '%'}`;
     const ds = (label, data, color, axis = 'y', extra = {}) => ({
       label, data, yAxisID: axis, borderColor: color, backgroundColor: color,
       borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
@@ -459,7 +474,11 @@ function renderPA() {
       return out;
     },
   };
-  o.onHover = (_e, els) => paReadout(els.length ? rows[els[0].index] : rows[rows.length - 1]);
+  o.onHover = (_e, els) => {
+    paReadout(els.length ? rows[els[0].index] : rows[rows.length - 1]);
+    const ev = els.length && PA_CAT ? evAt.get(els[0].index) : null;
+    if (ev) document.getElementById('pa-readout').insertAdjacentHTML('beforeend', ` ｜ 事件：<span class="ev">${ev.map(esc).join('、')}</span>`);
+  };
   const ink = css('--ink'), ema = css('--ema');
   const showClose = document.getElementById('pa-close').checked, showEma = document.getElementById('pa-ema').checked;
   draw('c-pa', {
