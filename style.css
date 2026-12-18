@@ -396,7 +396,8 @@ table.hm td.c.na { background: repeating-linear-gradient(45deg, var(--grid) 0 2p
 table.hm th.dt { min-width: 28px; overflow: visible; }
 table.hm .cum { position: sticky; right: 0; z-index: 1; width: 1%; min-width: 52px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 0; background-color: var(--surface); border-left: 6px solid var(--surface) !important; }
 table.hm thead .cum { z-index: 3; color: var(--ink-2); font-weight: 400; }
-table.hm tr.gh td { position: sticky; left: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 10px 0 2px; text-align: left; background: var(--surface); }
+table.hm tr.gh td span { position: sticky; left: 0; }
+table.hm tr.gh td { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 10px 0 2px; text-align: left; background: var(--surface); }
 .hm-name { display: inline-flex; align-items: baseline; gap: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font: inherit; color: var(--ink); }
 button.hm-name { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 button.hm-name:hover { color: var(--accent); }

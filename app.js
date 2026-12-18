@@ -464,7 +464,7 @@ function renderPA() {
 // 漲跌幅排行：股票（大類、小類）＋ ETF（主類＝ETF 分頁的 11 檔、完整＝ETF_一日排序 分頁）
 let SEC = { big: [], small: [], etf: [], etfAll: [] }, SEC_LEVEL = 'big', SEC_P = 'd';
 const SEC_LABEL = { d: '一日', w: '一週', m: '一個月', q: '三個月', h: '六個月' };
-const LEVEL_LABEL = { big: '大類', small: '小類', etf: 'ETF 主類', etfAll: 'ETF 完整' };
+const LEVEL_LABEL = { big: '大類', small: '小類', industry: '官方產業', etf: 'ETF 主類', etfAll: 'ETF 完整' };
 const isEtf = lv => lv === 'etf' || lv === 'etfAll';
 // ETF 柱子顏色依利率屬性（固定對應，不隨排序改變）
 const GROUP_COLOR = { '降息受惠': '--s3', '升息受惠': '--neg', '防禦': '--s1', '中性／循環': '--neutral' };  // 綠、紅、藍、灰
@@ -502,7 +502,7 @@ function parseSectors(rows) {
 
 /* ---------- 族群輪動熱力圖（data/heatmap.json，GitHub 每天自動更新） ---------- */
 // 每格＝族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；ETF 每列一檔，依 RS 分數排名
-// RS 分數（1–99）：近 3 個月報酬 40%、6／9／12 個月各 20%，在整個股票 universe 裡的百分位
+// RS 分數（1–99）：近 3 個月報酬 40%、6／9／12 個月各 20%，在全市場股票裡的百分位
 let HM, HM_U = 'w', HM_SORT = 'rank';
 const HM_OPEN = new Set();  // 展開成分股的族群
 const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52] };
@@ -518,7 +518,7 @@ async function loadHeatmap() {
 
 // 目前層級的列：[{ name, sub, group, n, rank:[], rs:[], members:[代號] }]
 function hmRows(from) {
-  const src = { big: HM.big, small: HM.small, etf: HM.etfRank, etfAll: HM.etfAllRank }[SEC_LEVEL];
+  const src = { big: HM.big, small: HM.small, industry: HM.industry || {}, etf: HM.etfRank, etfAll: HM.etfAllRank }[SEC_LEVEL];
   const members = {};
   HM.stocks.forEach(([big, small, t]) => (members[SEC_LEVEL === 'big' ? big : small] ||= []).push(t));
   const etfInfo = {};
@@ -528,7 +528,7 @@ function hmRows(from) {
     sub: isEtf(SEC_LEVEL) ? (etfInfo[name]?.cat || '') : (v.big || ''),
     group: isEtf(SEC_LEVEL) ? (GROUP[etfInfo[name]?.g] || etfInfo[name]?.g || '') : (v.big || ''),
     rank: v.rank[HM_U].slice(from), rs: v.rs[HM_U].slice(from),
-    members: isEtf(SEC_LEVEL) ? [] : (members[name] || []),
+    members: isEtf(SEC_LEVEL) ? [] : SEC_LEVEL === 'industry' ? (v.m || []) : (members[name] || []),
   }));
 }
 
@@ -544,6 +544,7 @@ function hmControls() {
   cnt.innerHTML = HM_COUNTS[HM_U].map(n => `<button data-n="${n}" class="${n === HM_N[HM_U] ? 'on' : ''}">${n} ${HM_UNIT[HM_U]}</button>`).join('');
   const sorts = [['rank', '依目前名次'], ['delta', `依 ${HM_DELTA[HM_U]} ${HM_UNIT[HM_U]}進步`], ['name', '依名稱']];
   if (SEC_LEVEL === 'small') sorts.push(['group', '依大類分組']);
+  if (SEC_LEVEL === 'industry') sorts.push(['group', '依產業大類分組']);
   if (isEtf(SEC_LEVEL)) sorts.push(['group', '依利率屬性']);
   if (!sorts.some(([k]) => k === HM_SORT)) HM_SORT = 'rank';
   document.getElementById('hm-sort').innerHTML = sorts.map(([k, l]) => `<button data-s="${k}" class="${k === HM_SORT ? 'on' : ''}">${l}</button>`).join('');
@@ -592,7 +593,7 @@ function renderSectors() {
     dates.map((d, j) => `<th class="dt">${(L - 1 - j) % every === 0 ? label(d) : ''}</th>`).join('') +
     `<th class="cum">${K} ${U}</th></tr></thead><tbody>`;
   rows.forEach(r => {
-    if (r.head) html += `<tr class="gh"><td colspan="${L + 2}">${esc(r.head)}</td></tr>`;
+    if (r.head) html += `<tr class="gh"><td colspan="${L + 2}"><span>${esc(r.head)}</span></td></tr>`;
     const open = HM_OPEN.has(SEC_LEVEL + ':' + r.name);
     const nm = canOpen
       ? `<button class="hm-name" data-k="${esc(r.name)}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span>${esc(r.name)}<span class="cnt">${r.n}</span></button>`
@@ -616,7 +617,10 @@ function renderSectors() {
   note.textContent = (canOpen
     ? `每格＝該${U}最後一個交易日的族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；灰色斜線＝有 RS 分數的成分股不足 3 檔，無法排名。點族群名稱可展開成分股，成分股的格子是 RS 分數（1–99）。`
     : `每格＝該${U}最後一個交易日，這檔 ETF 在清單裡的 RS 名次（1 = 最強）。`) +
-    `RS 分數：近 3 個月報酬佔 40%、6／9／12 個月各佔 20%，在整個股票清單裡的百分位。最右欄＝${K} ${U}前到現在的名次變化（▲ 進步）。`;
+    `RS 分數：近 3 個月報酬佔 40%、6／9／12 個月各佔 20%，在全市場 ${HM.base ? HM.base.toLocaleString() + ' 檔' : ''}股票（市值 10 億美元以上、股價 10 元以上、均量 20 萬股以上，加上自訂清單）裡的百分位。` +
+    (SEC_LEVEL === 'industry' ? '官方產業依 Nasdaq 的產業分類，成分股不足 3 檔的產業不列。' : '') +
+    (HM.pending ? `（全市場股價還在分批下載，尚缺 ${HM.pending} 檔，這幾天名次可能小幅變動。）` : '') +
+    `最右欄＝${K} ${U}前到現在的名次變化（▲ 進步）。`;
 }
 
 // 筆記：讀「心得」分頁的「筆記」欄，顯示最新一天有寫筆記的那篇
