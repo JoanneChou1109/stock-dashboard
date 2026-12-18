@@ -790,6 +790,11 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     renderAll(); renderNotes(n.rows);
   }
 
+  // 點標題「指數累積漲跌」就跳出日期選擇
+  document.getElementById('cum-title').addEventListener('click', () => {
+    const cf = document.getElementById('cum-from');
+    try { cf.showPicker(); } catch { cf.focus(); cf.click(); }
+  });
   document.getElementById('cum-from').addEventListener('change', e => { CUM_FROM = e.target.value || null; renderTimeCharts(); });
   document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
