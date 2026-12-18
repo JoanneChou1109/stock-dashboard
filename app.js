@@ -500,51 +500,52 @@ function parseSectors(rows) {
   SEC.small = [...map.values()];
 }
 
-/* ---------- 族群熱力圖（data/heatmap.json，GitHub 每天自動更新） ---------- */
-// 每格＝該族群成分股在那一期漲跌幅的中位數；ETF 每列就是一檔
-let HM, HM_U = 'w', HM_SORT = 'last';
+/* ---------- 族群輪動熱力圖（data/heatmap.json，GitHub 每天自動更新） ---------- */
+// 每格＝族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；ETF 每列一檔，依 RS 分數排名
+// RS 分數（1–99）：近 3 個月報酬 40%、6／9／12 個月各 20%，在整個股票 universe 裡的百分位
+let HM, HM_U = 'w', HM_SORT = 'rank';
 const HM_OPEN = new Set();  // 展開成分股的族群
-const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52], m: [6, 12, 24] };
-let HM_N = { d: 20, w: 26, m: 12 };
-const HM_UNIT = { d: '日', w: '週', m: '月' };
-const median = a => { const v = a.filter(x => x != null).sort((x, y) => x - y); const n = v.length;
-  return !n ? null : n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
-// 連續幾期的累積漲跌幅（%）
-const compound = a => a.some(x => x == null) ? null : (a.reduce((p, x) => p * (1 + x / 100), 1) - 1) * 100;
+const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52] };
+const HM_N = { d: 40, w: 26 };
+const HM_UNIT = { d: '日', w: '週' };
+const HM_DELTA = { d: 5, w: 4 };  // 最右欄：幾期前到現在的名次變化
 
 async function loadHeatmap() {
   try { HM = await (await fetch('data/heatmap.json', { cache: 'no-store' })).json(); } catch (e) { HM = null; }
+  if (HM && !HM.big) HM = null;  // 舊格式
   renderSectors();
 }
 
-// 依目前層級，把成分股分成列：[{ name, sub, members:[代號], group }]
-function hmRows() {
-  if (isEtf(SEC_LEVEL)) {
-    return (SEC_LEVEL === 'etf' ? HM.etf : HM.etfAll).map(([g, cat, t]) =>
-      ({ name: t, sub: cat, group: GROUP[g] || g, members: [t] }));
-  }
-  const map = new Map();
-  HM.stocks.forEach(([big, small, t]) => {
-    const key = SEC_LEVEL === 'big' ? big : small;
-    if (!map.has(key)) map.set(key, { name: key, sub: SEC_LEVEL === 'small' ? big : '', group: big, members: [] });
-    map.get(key).members.push(t);
-  });
-  return [...map.values()];
+// 目前層級的列：[{ name, sub, group, n, rank:[], rs:[], members:[代號] }]
+function hmRows(from) {
+  const src = { big: HM.big, small: HM.small, etf: HM.etfRank, etfAll: HM.etfAllRank }[SEC_LEVEL];
+  const members = {};
+  HM.stocks.forEach(([big, small, t]) => (members[SEC_LEVEL === 'big' ? big : small] ||= []).push(t));
+  const etfInfo = {};
+  (SEC_LEVEL === 'etf' ? HM.etf : HM.etfAll).forEach(([g, cat, t]) => etfInfo[t] = { g, cat });
+  return Object.entries(src).map(([name, v]) => ({
+    name, n: v.n,
+    sub: isEtf(SEC_LEVEL) ? (etfInfo[name]?.cat || '') : (v.big || ''),
+    group: isEtf(SEC_LEVEL) ? (GROUP[etfInfo[name]?.g] || etfInfo[name]?.g || '') : (v.big || ''),
+    rank: v.rank[HM_U].slice(from), rs: v.rs[HM_U].slice(from),
+    members: isEtf(SEC_LEVEL) ? [] : (members[name] || []),
+  }));
 }
 
-function hmColor(v, scale) {
-  if (v == null) return '';
-  const t = Math.min(Math.abs(v) / scale, 1), pct = Math.round(8 + t * 72);
-  return `background:color-mix(in srgb, var(${v >= 0 ? '--hm-up' : '--hm-down'}) ${pct}%, var(--surface));` + (t > 0.62 ? 'color:#fff;' : '');
+// t：0 = 最強、1 = 最弱；中間淡
+function hmShade(t) {
+  if (t == null) return '';
+  const d = Math.abs(t - 0.5) * 2, pct = Math.round(Math.pow(d, 0.9) * 78);
+  return `background:color-mix(in srgb, var(${t < 0.5 ? '--hm-up' : '--hm-down'}) ${pct}%, var(--surface));` + (pct > 52 ? 'color:#fff;' : '');
 }
 
 function hmControls() {
   const cnt = document.getElementById('hm-count');
   cnt.innerHTML = HM_COUNTS[HM_U].map(n => `<button data-n="${n}" class="${n === HM_N[HM_U] ? 'on' : ''}">${n} ${HM_UNIT[HM_U]}</button>`).join('');
-  const sorts = [['last', '依最新一期'], ['cum', '依累積'], ['name', '依名稱']];
+  const sorts = [['rank', '依目前名次'], ['delta', `依 ${HM_DELTA[HM_U]} ${HM_UNIT[HM_U]}進步`], ['name', '依名稱']];
   if (SEC_LEVEL === 'small') sorts.push(['group', '依大類分組']);
   if (isEtf(SEC_LEVEL)) sorts.push(['group', '依利率屬性']);
-  if (!sorts.some(([k]) => k === HM_SORT)) HM_SORT = 'last';
+  if (!sorts.some(([k]) => k === HM_SORT)) HM_SORT = 'rank';
   document.getElementById('hm-sort').innerHTML = sorts.map(([k, l]) => `<button data-s="${k}" class="${k === HM_SORT ? 'on' : ''}">${l}</button>`).join('');
   document.querySelectorAll('#hm-unit button').forEach(b => b.classList.toggle('on', b.dataset.u === HM_U));
   cnt.querySelectorAll('button').forEach(b => b.onclick = () => { HM_N[HM_U] = +b.dataset.n; renderSectors(); });
@@ -556,59 +557,52 @@ function renderSectors() {
   hmControls();
   const box = document.getElementById('hm'), note = document.getElementById('hm-note');
   if (!HM) { box.innerHTML = `<p class="muted">${HM === undefined ? '讀取中…' : '熱力圖資料還沒準備好。'}</p>`; note.textContent = ''; return; }
-  const N = HM_N[HM_U], all = HM.dates[HM_U], from = Math.max(0, all.length - N);
-  const dates = all.slice(from);
-  const series = t => (HM.ret[t]?.[HM_U] || []).slice(from);
-  const rows = hmRows().map(r => {
-    const s = r.members.map(series).filter(x => x.length);
-    const vals = dates.map((_, j) => median(s.map(x => x[j])));
-    const ns = dates.map((_, j) => s.filter(x => x[j] != null).length);
-    const cum = median(s.map(compound));
-    return { ...r, vals, ns, cum };
-  }).filter(r => r.vals.some(v => v != null));
+  const all = HM.dates[HM_U], from = Math.max(0, all.length - HM_N[HM_U]);
+  const dates = all.slice(from), L = dates.length, K = HM_DELTA[HM_U];
+  const rows = hmRows(from).filter(r => r.rank.some(v => v != null));
+  // 每一期有名次的族群數（決定顏色深淺）
+  const counts = dates.map((_, j) => rows.filter(r => r.rank[j] != null).length);
+  const delta = (arr) => arr[L - 1] == null || arr[L - 1 - K] == null ? null : arr[L - 1 - K] - arr[L - 1];
+  rows.forEach(r => { r.now = r.rank[L - 1]; r.delta = delta(r.rank); });
 
-  const last = r => r.vals[r.vals.length - 1] ?? -Infinity;
-  const byLast = (a, b) => last(b) - last(a);
-  if (HM_SORT === 'last') rows.sort(byLast);
-  else if (HM_SORT === 'cum') rows.sort((a, b) => (b.cum ?? -Infinity) - (a.cum ?? -Infinity));
+  const byRank = (a, b) => (a.now ?? 1e9) - (b.now ?? 1e9);
+  if (HM_SORT === 'rank') rows.sort(byRank);
+  else if (HM_SORT === 'delta') rows.sort((a, b) => (b.delta ?? -1e9) - (a.delta ?? -1e9) || byRank(a, b));
   else if (HM_SORT === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-  else {  // 分組：組依組內最新一期中位數排，組內依最新一期排
-    const key = r => isEtf(SEC_LEVEL) ? r.group : r.sub;
-    const gm = new Map(); rows.forEach(r => (gm.get(key(r)) || gm.set(key(r), []).get(key(r))).push(r));
-    const gs = [...gm.entries()].map(([g, rs]) => [g, rs.sort(byLast), median(rs.map(last))]).sort((a, b) => b[2] - a[2]);
-    rows.length = 0; gs.forEach(([g, rs]) => { rs[0].head = g; rows.push(...rs); });
+  else {  // 分組：組依組內最佳名次排
+    const gm = new Map(); rows.sort(byRank).forEach(r => (gm.get(r.group) || gm.set(r.group, []).get(r.group)).push(r));
+    rows.length = 0; [...gm.entries()].forEach(([g, rs]) => { rs[0].head = g || '其他'; rows.push(...rs); });
   }
 
-  // 顏色範圍：這張圖所有格子絕對值的 90 百分位（至少 1%）
-  const absv = rows.flatMap(r => r.vals).filter(v => v != null).map(Math.abs).sort((a, b) => a - b);
-  const scale = Math.max(absv[Math.floor(absv.length * 0.9)] || 1, 1);
-  const cumAbs = rows.map(r => r.cum).filter(v => v != null).map(Math.abs).sort((a, b) => a - b);
-  const cumScale = Math.max(cumAbs[Math.floor(cumAbs.length * 0.9)] || 1, 1);
-  const fmtCell = v => { if (v == null) return ''; const t = Math.abs(v) >= 10 ? String(Math.round(v)) : v.toFixed(1); return /^-0(\.0)?$/.test(t) ? t.slice(1) : t.replace('-', '−'); };
-  const label = d => HM_U === 'm' ? d.slice(2, 7).replace('-', '/') : md(d);
-  const every = Math.ceil(dates.length / (box.clientWidth < 600 ? 6 : 13));
-  const unitName = { d: '日', w: '週', m: '月' }[HM_U];
+  const label = d => md(d);
+  const every = Math.ceil(L / (box.clientWidth < 600 ? 6 : 13));
+  const U = HM_UNIT[HM_U];
   const canOpen = !isEtf(SEC_LEVEL);
+  const arrow = v => v == null ? '' : v > 0 ? `<span class="hm-up">▲${v}</span>` : v < 0 ? `<span class="hm-down">▼${-v}</span>` : '<span class="muted">—</span>';
+  const rankCell = (r, j) => {
+    const v = r.rank[j], t = v == null || counts[j] < 2 ? null : (v - 1) / (counts[j] - 1);
+    const tip = v == null ? `${r.name} · ${dates[j]}：無法排名（有 RS 分數的成分股不足 3 檔）`
+      : `${r.name} · ${dates[j]}：第 ${v} 名／${counts[j]}，RS 中位數 ${r.rs[j]}`;
+    return `<td class="c${v == null ? ' na' : ''}" style="${hmShade(t)}" title="${esc(tip)}">${v ?? ''}</td>`;
+  };
+  const rsCell = (t, v, d) => `<td class="c${v == null ? ' na' : ''}" style="${v == null ? '' : hmShade((99 - v) / 98)}" title="${esc(`${t} · ${d}：RS ${v ?? '—'}`)}">${v ?? ''}</td>`;
 
-  const cell = (v, n, d, name) => `<td class="c${v == null ? ' na' : ''}" style="${hmColor(v, scale)}" title="${esc(name)} · ${esc(d)} 那${unitName}：${v == null ? '無資料' : sign(v, 2, '%')}${n != null && canOpen ? `（${n} 檔中位數）` : ''}">${fmtCell(v)}</td>`;
   let html = `<table class="hm"><thead><tr><th class="nm">${isEtf(SEC_LEVEL) ? 'ETF' : LEVEL_LABEL[SEC_LEVEL]}</th>` +
-    dates.map((d, j) => `<th class="dt">${(dates.length - 1 - j) % every === 0 ? label(d) : ''}</th>`).join('') +
-    `<th class="cum">累積</th></tr></thead><tbody>`;
+    dates.map((d, j) => `<th class="dt">${(L - 1 - j) % every === 0 ? label(d) : ''}</th>`).join('') +
+    `<th class="cum">${K} ${U}</th></tr></thead><tbody>`;
   rows.forEach(r => {
-    if (r.head) html += `<tr class="gh"><td colspan="${dates.length + 2}">${esc(r.head)}</td></tr>`;
+    if (r.head) html += `<tr class="gh"><td colspan="${L + 2}">${esc(r.head)}</td></tr>`;
     const open = HM_OPEN.has(SEC_LEVEL + ':' + r.name);
     const nm = canOpen
-      ? `<button class="hm-name" data-k="${esc(r.name)}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span>${esc(r.name)}<span class="cnt">${r.members.length}</span></button>`
+      ? `<button class="hm-name" data-k="${esc(r.name)}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span>${esc(r.name)}<span class="cnt">${r.n}</span></button>`
       : `<span class="hm-name">${esc(r.name)}${r.sub ? `<span class="cnt">${esc(r.sub)}</span>` : ''}</span>`;
-    html += `<tr><td class="nm">${nm}</td>${r.vals.map((v, j) => cell(v, r.ns[j], dates[j], r.name)).join('')}` +
-      `<td class="cum" style="${hmColor(r.cum, cumScale)}">${r.cum == null ? '' : sign(r.cum, 1, '%')}</td></tr>`;
+    html += `<tr><td class="nm">${nm}</td>${dates.map((_, j) => rankCell(r, j)).join('')}<td class="cum">${arrow(r.delta)}</td></tr>`;
     if (open) {
-      r.members.map(t => ({ t, v: series(t) })).filter(x => x.v.length)
-        .sort((a, b) => (b.v[b.v.length - 1] ?? -Infinity) - (a.v[a.v.length - 1] ?? -Infinity))
+      r.members.map(t => ({ t, v: (HM.rs[t]?.[HM_U] || []).slice(from) })).filter(x => x.v.some(v => v != null))
+        .sort((a, b) => (b.v[L - 1] ?? -1) - (a.v[L - 1] ?? -1))
         .forEach(({ t, v }) => {
-          const c = compound(v);
-          html += `<tr class="mem"><td class="nm"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => cell(x, null, dates[j], t)).join('')}` +
-            `<td class="cum" style="${hmColor(c, cumScale)}">${c == null ? '' : sign(c, 1, '%')}</td></tr>`;
+          const dv = v[L - 1] == null || v[L - 1 - K] == null ? null : v[L - 1] - v[L - 1 - K];
+          html += `<tr class="mem"><td class="nm"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => rsCell(t, x, dates[j])).join('')}<td class="cum">${arrow(dv)}</td></tr>`;
         });
     }
   });
@@ -619,9 +613,9 @@ function renderSectors() {
   box.scrollLeft = box.scrollWidth;  // 預設看最新的一期
   document.getElementById('hm-sub').textContent = `資料到 ${HM._updated}`;
   note.textContent = (canOpen
-    ? `每格＝該${unitName}族群成分股漲跌幅的中位數；「累積」＝成分股這 ${dates.length} ${unitName}累積漲跌幅的中位數。點族群名稱可展開成分股。`
-    : `每格＝該 ETF 那${unitName}的漲跌幅；「累積」＝這 ${dates.length} ${unitName}的累積漲跌幅。`) +
-    `最新一${unitName}若還沒結束，是到 ${md(HM._updated)} 為止的漲跌幅。滑鼠移到格子上看完整數值。`;
+    ? `每格＝該${U}最後一個交易日的族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；灰色斜線＝有 RS 分數的成分股不足 3 檔，無法排名。點族群名稱可展開成分股，成分股的格子是 RS 分數（1–99）。`
+    : `每格＝該${U}最後一個交易日，這檔 ETF 在清單裡的 RS 名次（1 = 最強）。`) +
+    `RS 分數：近 3 個月報酬佔 40%、6／9／12 個月各佔 20%，在整個股票清單裡的百分位。最右欄＝${K} ${U}前到現在的名次變化（▲ 進步）。`;
 }
 
 // 筆記：讀「心得」分頁的「筆記」欄，顯示最新一天有寫筆記的那篇

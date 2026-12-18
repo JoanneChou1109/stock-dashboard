@@ -411,3 +411,5 @@ table.hm tr.mem td.c { height: 18px; font-size: 10px; }
   table.hm .nm { font-size: 12px; }
   .hm-name { max-width: 96px; }
 }
+table.hm .cum .hm-up { color: var(--up); } table.hm .cum .hm-down { color: var(--down); }
+table.hm td.cum { font-size: 12px; }

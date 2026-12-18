@@ -1,4 +1,5 @@
-# 每個交易日美股收盤後，抓整個 universe 的日線，更新族群熱力圖的資料 data/heatmap.json
+# 每個交易日美股收盤後，抓整個 universe 的日線，算 RS 分數與族群名次，更新 data/heatmap.json
+# 原始股價只存在 Actions 快取（cache/），不進 repo、不公開
 name: 更新族群熱力圖
 
 on:
@@ -24,6 +25,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: 讀取股價快取
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
       - run: python3 scripts/update_heatmap.py
       - name: 有新資料才 commit
         run: |

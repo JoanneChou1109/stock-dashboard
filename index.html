@@ -6,7 +6,7 @@
 <title>美股日誌</title>
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/icon-256.png">
-<link rel="stylesheet" href="style.css?v=20261218b">
+<link rel="stylesheet" href="style.css?v=20261218c">
 </head>
 <body>
 <header class="top">
@@ -75,7 +75,7 @@
     <h2 id="h-sec">族群輪動</h2>
     <figure class="card">
       <div class="pa-head sec-head">
-        <figcaption>族群漲跌幅熱力圖<span id="hm-sub"></span></figcaption>
+        <figcaption>族群輪動熱力圖<span id="hm-sub"></span></figcaption>
         <div class="pa-controls" id="sec-levels">
           <span class="seg-group"><span class="seg-label">股票</span>
             <span class="seg" role="group" aria-label="股票分類"><button data-level="big" class="on">大類</button><button data-level="small">小類</button></span></span>
@@ -84,10 +84,10 @@
         </div>
       </div>
       <div class="hm-bar">
-        <span class="seg" role="group" aria-label="週期" id="hm-unit"><button data-u="d">日</button><button data-u="w" class="on">週</button><button data-u="m">月</button></span>
+        <span class="seg" role="group" aria-label="週期" id="hm-unit"><button data-u="d">日</button><button data-u="w" class="on">週</button></span>
         <span class="seg" role="group" aria-label="期數" id="hm-count"></span>
         <span class="seg" role="group" aria-label="排序" id="hm-sort"></span>
-        <span class="hm-key"><i class="up"></i>漲<i class="down"></i>跌<i class="na"></i>無資料</span>
+        <span class="hm-key"><i class="up"></i>強<i class="down"></i>弱<i class="na"></i>無法排名</span>
       </div>
       <div class="hm-scroll" id="hm"></div>
       <p class="hm-note" id="hm-note"></p>
@@ -109,6 +109,6 @@
 <footer class="wrap foot">資料來源：Google 試算表「美股觀察清單」</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="app.js?v=20261218a"></script>
+<script src="app.js?v=20261218c"></script>
 </body>
 </html>
