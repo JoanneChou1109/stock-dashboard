@@ -421,3 +421,8 @@ table.hm th.dt { cursor: pointer; white-space: nowrap; }
 table.hm th.dt:hover { color: var(--ink); background: var(--grid); }
 table.hm th.dt.sel { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
 table.hm td.c.sel { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
+/* 游標停在某一列時，該列名稱變深灰底白字 */
+table.hm .hm-name { padding: 1px 4px; margin-left: -4px; border-radius: 3px; }
+table.hm tbody tr:hover .hm-name,
+table.hm tbody tr:hover .hm-name .cnt,
+table.hm tbody tr:hover .hm-name .tw { background-color: #3d3d3d; color: #fff; }
