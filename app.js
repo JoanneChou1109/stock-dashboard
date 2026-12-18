@@ -220,17 +220,32 @@ function captionTooltip(canvas, config) {
   const cap = fig?.querySelector(':scope > figcaption');
   if (!cap) return;  // QQQ 價格與偏離度圖：標題右邊已有自己的讀數
   const info = cap.querySelector('.cap-info') || cap.appendChild(Object.assign(document.createElement('span'), { className: 'cap-info' }));
-  info.innerHTML = '';
-  tip.external = ({ tooltip }) => {
-    if (!tooltip.opacity || !tooltip.body?.length) { info.innerHTML = ''; return; }
-    const items = tooltip.body.map((b, i) => {
-      const line = b.lines.join(' ').trim(), k = line.indexOf('：');
-      if (k < 0 || line.endsWith('—')) return '';
-      const c = tooltip.labelColors[i]?.borderColor;
-      return `<span class="ci"><i style="background:${c}"></i>${esc(line.slice(0, k))} <b>${esc(line.slice(k + 1))}</b></span>`;
-    }).join('');
-    info.innerHTML = `<span class="cd">${esc(tooltip.title?.[0] || '')}</span>${items}`;
+  info.innerHTML = ''; info.style.minHeight = '';
+  const lab = tip.callbacks?.label || (c => ` ${c.dataset.label}：${c.raw == null ? '—' : fmt(c.raw)}`);
+  const item = (line, color) => {
+    line = line.trim(); const k = line.indexOf('：');
+    if (k < 0 || line.endsWith('—')) return '';
+    return `<span class="ci"><i style="background:${color}"></i>${esc(line.slice(0, k))} <b>${esc(line.slice(k + 1))}</b></span>`;
   };
+  // 沒指到時顯示最新一天，說明列一直有內容，高度不會忽大忽小；也記住最高的高度，避免卡片抖動
+  let maxH = 0;
+  const show = html => {
+    info.innerHTML = html;
+    const h = info.offsetHeight; if (h > maxH) { maxH = h; info.style.minHeight = h + 'px'; }
+  };
+  const latest = chart => {
+    const n = chart.data.labels.length - 1;
+    if (n < 0) return '';
+    const items = chart.data.datasets.map((d, i) => chart.isDatasetVisible(i) ?
+      item([].concat(lab({ dataset: d, raw: d.data[n], datasetIndex: i, dataIndex: n, chart })).join(' '), d.borderColor) : '').join('');
+    return `<span class="cd">${esc(chart.data.labels[n])}</span>${items}`;
+  };
+  tip.external = ({ chart, tooltip }) => {
+    if (!tooltip.opacity || !tooltip.body?.length) { show(latest(chart)); return; }
+    const items = tooltip.body.map((b, i) => item(b.lines.join(' '), tooltip.labelColors[i]?.borderColor)).join('');
+    show(`<span class="cd">${esc(tooltip.title?.[0] || '')}</span>${items}`);
+  };
+  config.plugins = [...(config.plugins || []), { id: 'capLatest', afterRender: ch => { if (!ch.tooltip?.getActiveElements().length) show(latest(ch)); } }];
 }
 
 function line(id, rows, series, opts = {}) {
