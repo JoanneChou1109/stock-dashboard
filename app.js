@@ -299,7 +299,7 @@ function renderTimeCharts() {
   cf.min = STATS[0][0]; cf.max = STATS[STATS.length - 1][0]; cf.value = cumRows[0]?.[0] || '';
   line('c-cum', cumRows, [
     { label: 'QQQ', data: cum(1) }, { label: 'SPY', data: cum(2) },
-    { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
+    { label: 'IWM', data: cum(3) }, { label: 'RSP', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
 
   // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走。QQQ 用右軸（股價）
