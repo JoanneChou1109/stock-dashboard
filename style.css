@@ -443,3 +443,7 @@ figcaption .cap-info b { color: var(--ink); font-weight: 600; font-variant-numer
 /* 累積漲跌：起始日選擇 */
 .cum-from { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 400; font-size: 12px; color: var(--ink-2); }
 .cum-from input { font: inherit; font-size: 12px; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+
+/* 圖表區塊：區塊與內層格線不自成一格，卡片全部排在 .flow 這一個格線裡 */
+.flow > section, .flow > section > .grid { display: contents; }
+.flow { margin-top: 12px; }

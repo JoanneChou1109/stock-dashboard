@@ -6,7 +6,7 @@
 <title>美股日誌</title>
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/icon-256.png">
-<link rel="stylesheet" href="style.css?v=20261218p">
+<link rel="stylesheet" href="style.css?v=20261218q">
 </head>
 <body>
 <header class="top">
@@ -31,6 +31,7 @@
     <div class="kpis" id="kpis"></div>
   </section>
 
+  <div class="grid flow">  <!-- 三個圖表區塊共用一個格線，卡片依序往上補，不留洞 -->
   <section aria-labelledby="h-idx">
     <h2 id="h-idx" class="vh">指數與市場廣度</h2>
     <div class="grid">
@@ -67,9 +68,11 @@
     <div class="grid">
       <figure class="card"><figcaption>10 年期通膨預期 vs 實質利率</figcaption><div class="plot"><canvas id="c-infl"></canvas></div></figure>
       <figure class="card"><figcaption>高收益債利差 vs 2s10s</figcaption><div class="plot"><canvas id="c-hy2s10s"></canvas></div></figure>
-      <figure class="card wide"><figcaption>XLY / XLP vs SPY</figcaption><div class="plot"><canvas id="c-xlyxlp"></canvas></div></figure>
+      <figure class="card"><figcaption>XLY / XLP vs SPY</figcaption><div class="plot"><canvas id="c-xlyxlp"></canvas></div></figure>
     </div>
   </section>
+
+  </div>
 
   <section aria-labelledby="h-sec">
     <h2 id="h-sec" class="vh">族群輪動</h2>
