@@ -72,7 +72,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
 const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
   '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD', 'MMTW'];
-let STATS = [], FINVIZ = [], RANGE = 126;  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
+let STATS = [], FINVIZ = [], RANGE = 126, CUM_FROM = null;  // CUM_FROM：累積漲跌自選起始日（null＝跟著頂部區間）  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
 const charts = {};
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -273,12 +273,16 @@ function renderTimeCharts() {
   const rows = slice(STATS);
   if (!rows.length) return;
 
+  const cumRows = CUM_FROM ? STATS.filter(r => r[0] >= CUM_FROM) : rows;
   const cum = i => {
-    const vals = col(rows, i);
+    const vals = col(cumRows, i);
     const base = vals.find(v => v != null);
     return vals.map(v => v == null || !base ? null : (v / base - 1) * 100);
   };
-  line('c-cum', rows, [
+  // 累積漲跌：可自選起始日；沒選就從頂部區間的第一天算
+  const cf = document.getElementById('cum-from');
+  cf.min = STATS[0][0]; cf.max = STATS[STATS.length - 1][0]; cf.value = cumRows[0]?.[0] || '';
+  line('c-cum', cumRows, [
     { label: 'QQQ', data: cum(1) }, { label: 'SPY', data: cum(2) },
     { label: 'IWM', data: cum(3) }, { label: 'RSP（等權重）', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
@@ -767,10 +771,12 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     renderAll(); renderNotes(n.rows);
   }
 
+  document.getElementById('cum-from').addEventListener('change', e => { CUM_FROM = e.target.value || null; renderTimeCharts(); });
   document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
     RANGE = +b.dataset.range;
     try { localStorage.setItem('stock-dashboard:range', RANGE); } catch {}
+    CUM_FROM = null;  // 換區間時，累積漲跌也回到區間起點
     renderPA(); renderTimeCharts();
   }));
   // 分類（股票／ETF 共用一個選擇）與期間；按鈕的亮起狀態由 renderSectors 統一處理
