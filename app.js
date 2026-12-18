@@ -504,6 +504,8 @@ function parseSectors(rows) {
 // 每格＝族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；ETF 每列一檔，依 RS 分數排名
 // RS 分數（1–99）：近 3 個月報酬 40%、6／9／12 個月各 20%，在全市場股票裡的百分位
 let HM, HM_U = 'w', HM_SORT = 'rank';
+let HM_COL = null;        // 點日期欄排序：選中的日期（null = 最新一期）
+let HM_KEEP_SCROLL = null; // 依日期排序後，維持原本的左右捲動位置
 const HM_OPEN = new Set();  // 展開成分股的族群
 const HM_COUNTS = { d: [20, 40, 60], w: [13, 26, 52], m: [6, 12, 24] };
 const HM_N = { d: 40, w: 26, m: 12 };
@@ -542,15 +544,21 @@ function hmShade(t) {
 function hmControls() {
   const cnt = document.getElementById('hm-count');
   cnt.innerHTML = HM_COUNTS[HM_U].map(n => `<button data-n="${n}" class="${n === HM_N[HM_U] ? 'on' : ''}">${n} ${HM_UNIT[HM_U]}</button>`).join('');
-  const sorts = [['rank', '依目前名次'], ['delta', `依 ${HM_DELTA[HM_U]} ${HM_UNIT[HM_U]}進步`], ['name', '依名稱']];
+  const colLabel = HM_COL && (HM_U === 'm' ? HM_COL.slice(2, 7).replace('-', '/') : md(HM_COL));
+  const sorts = [...(HM_COL ? [['col', `依 ${colLabel} 名次`]] : []), ['rank', '依目前名次'], ['delta', `依 ${HM_DELTA[HM_U]} ${HM_UNIT[HM_U]}進步`], ['name', '依名稱']];
   if (SEC_LEVEL === 'small') sorts.push(['group', '依大類分組']);
   if (SEC_LEVEL === 'industry') sorts.push(['group', '依產業大類分組']);
   if (isEtf(SEC_LEVEL)) sorts.push(['group', '依利率屬性']);
+  if (HM_COL && HM_SORT === 'rank') HM_SORT = 'col';
   if (!sorts.some(([k]) => k === HM_SORT)) HM_SORT = 'rank';
   document.getElementById('hm-sort').innerHTML = sorts.map(([k, l]) => `<button data-s="${k}" class="${k === HM_SORT ? 'on' : ''}">${l}</button>`).join('');
   document.querySelectorAll('#hm-unit button').forEach(b => b.classList.toggle('on', b.dataset.u === HM_U));
   cnt.querySelectorAll('button').forEach(b => b.onclick = () => { HM_N[HM_U] = +b.dataset.n; renderSectors(); });
-  document.querySelectorAll('#hm-sort button').forEach(b => b.onclick = () => { HM_SORT = b.dataset.s; renderSectors(); });
+  document.querySelectorAll('#hm-sort button').forEach(b => b.onclick = () => {
+    HM_SORT = b.dataset.s;
+    if (HM_SORT !== 'col' && HM_SORT !== 'group') HM_COL = null;  // 改回其他排序就取消日期
+    renderSectors();
+  });
 }
 
 function renderSectors() {
@@ -570,10 +578,13 @@ function renderSectors() {
   // 每一期有名次的族群數（決定顏色深淺）
   const counts = dates.map((_, j) => rows.filter(r => r.rank[j] != null).length);
   const delta = (arr) => arr[L - 1] == null || arr[L - 1 - K] == null ? null : arr[L - 1 - K] - arr[L - 1];
-  rows.forEach(r => { r.now = r.rank[L - 1]; r.delta = delta(r.rank); });
+  // 排序依據的那一欄：點過日期就用那天，否則用最新一期
+  let ci = HM_COL ? dates.indexOf(HM_COL) : L - 1;
+  if (ci < 0) { HM_COL = null; ci = L - 1; if (HM_SORT === 'col') HM_SORT = 'rank'; }
+  rows.forEach(r => { r.now = r.rank[ci]; r.delta = delta(r.rank); });
 
   const byRank = (a, b) => (a.now ?? 1e9) - (b.now ?? 1e9);
-  if (HM_SORT === 'rank') rows.sort(byRank);
+  if (HM_SORT === 'rank' || HM_SORT === 'col') rows.sort(byRank);
   else if (HM_SORT === 'delta') rows.sort((a, b) => (b.delta ?? -1e9) - (a.delta ?? -1e9) || byRank(a, b));
   else if (HM_SORT === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   else {  // 分組：組依組內最佳名次排
@@ -591,12 +602,15 @@ function renderSectors() {
     const v = r.rank[j], t = v == null || counts[j] < 2 ? null : (v - 1) / (counts[j] - 1);
     const tip = v == null ? `${r.name} · ${dates[j]}：無法排名（有 RS 分數的成分股不足 3 檔）`
       : `${r.name} · ${dates[j]}：第 ${v} 名／${counts[j]}，RS 中位數 ${r.rs[j]}`;
-    return `<td class="c${v == null ? ' na' : ''}" style="${hmShade(t)}" title="${esc(tip)}">${v ?? ''}</td>`;
+    return `<td class="c${v == null ? ' na' : ''}${HM_COL && j === ci ? ' sel' : ''}" style="${hmShade(t)}" title="${esc(tip)}">${v ?? ''}</td>`;
   };
-  const rsCell = (t, v, d) => `<td class="c${v == null ? ' na' : ''}" style="${v == null ? '' : hmShade((99 - v) / 98)}" title="${esc(`${t} · ${d}：RS ${v ?? '—'}`)}">${v ?? ''}</td>`;
+  const rsCell = (t, v, d, j) => `<td class="c${v == null ? ' na' : ''}${HM_COL && j === ci ? ' sel' : ''}" style="${v == null ? '' : hmShade((99 - v) / 98)}" title="${esc(`${t} · ${d}：RS ${v ?? '—'}`)}">${v ?? ''}</td>`;
 
   let html = `<table class="hm"><thead><tr><th class="nm">${isEtf(SEC_LEVEL) ? 'ETF' : LEVEL_LABEL[SEC_LEVEL]}</th>` +
-    dates.map((d, j) => `<th class="dt">${(L - 1 - j) % every === 0 ? label(d) : ''}</th>`).join('') +
+    dates.map((d, j) => {
+      const sel = HM_COL && j === ci;
+      return `<th class="dt${sel ? ' sel' : ''}" data-d="${d}" title="${d}：點一下，依這${U1}的名次排序${sel ? '（再點一次取消）' : ''}">${sel || (L - 1 - j) % every === 0 ? label(d) : ''}</th>`;
+    }).join('') +
     `<th class="cum">${K} ${U}</th></tr></thead><tbody>`;
   rows.forEach(r => {
     if (r.head) html += `<tr class="gh"><td colspan="${L + 2}"><span>${esc(r.head)}</span></td></tr>`;
@@ -607,10 +621,10 @@ function renderSectors() {
     html += `<tr><td class="nm">${nm}</td>${dates.map((_, j) => rankCell(r, j)).join('')}<td class="cum">${arrow(r.delta)}</td></tr>`;
     if (open) {
       r.members.map(t => ({ t, v: (HM.rs[t]?.[HM_U] || []).slice(from) })).filter(x => x.v.some(v => v != null))
-        .sort((a, b) => (b.v[L - 1] ?? -1) - (a.v[L - 1] ?? -1))
+        .sort((a, b) => (b.v[ci] ?? -1) - (a.v[ci] ?? -1))
         .forEach(({ t, v }) => {
           const dv = v[L - 1] == null || v[L - 1 - K] == null ? null : v[L - 1] - v[L - 1 - K];
-          html += `<tr class="mem"><td class="nm"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => rsCell(t, x, dates[j])).join('')}<td class="cum">${arrow(dv)}</td></tr>`;
+          html += `<tr class="mem"><td class="nm"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => rsCell(t, x, dates[j], j)).join('')}<td class="cum">${arrow(dv)}</td></tr>`;
         });
     }
   });
@@ -618,7 +632,14 @@ function renderSectors() {
   box.querySelectorAll('button.hm-name').forEach(b => b.onclick = () => {
     const k = SEC_LEVEL + ':' + b.dataset.k; HM_OPEN.has(k) ? HM_OPEN.delete(k) : HM_OPEN.add(k); renderSectors();
   });
-  box.scrollLeft = box.scrollWidth;  // 預設看最新的一期
+  box.querySelectorAll('th.dt').forEach(th => th.onclick = () => {
+    HM_KEEP_SCROLL = box.scrollLeft;
+    if (HM_COL === th.dataset.d) { HM_COL = null; HM_SORT = 'rank'; }
+    else { HM_COL = th.dataset.d; HM_SORT = 'col'; }
+    renderSectors();
+  });
+  if (HM_KEEP_SCROLL != null) { box.scrollLeft = HM_KEEP_SCROLL; HM_KEEP_SCROLL = null; }
+  else box.scrollLeft = box.scrollWidth;  // 預設看最新的一期
   document.getElementById('hm-sub').textContent = `資料到 ${HM._updated}`;
   note.textContent = (canOpen
     ? `每格＝該${U1}最後一個交易日的族群強弱名次（1 = 最強），依成分股 RS 分數的中位數排名；灰色斜線＝有 RS 分數的成分股不足 3 檔，無法排名。點族群名稱可展開成分股，成分股的格子是 RS 分數（1–99）。`
@@ -711,7 +732,7 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
   }));
   // 分類（股票／ETF 共用一個選擇）與期間；按鈕的亮起狀態由 renderSectors 統一處理
   document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.addEventListener('click', () => { SEC_LEVEL = b.dataset.level; renderSectors(); }));
-  document.querySelectorAll('#hm-unit [data-u]').forEach(b => b.addEventListener('click', () => { HM_U = b.dataset.u; renderSectors(); }));
+  document.querySelectorAll('#hm-unit [data-u]').forEach(b => b.addEventListener('click', () => { HM_U = b.dataset.u; HM_COL = null; renderSectors(); }));
   loadHeatmap();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
 
