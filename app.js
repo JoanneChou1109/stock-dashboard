@@ -72,7 +72,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
 const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
   '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD', 'MMTW'];
-let STATS = [], FINVIZ = [], RANGE = 126, CUM_FROM = null;  // CUM_FROM：累積漲跌自選起始日（null＝跟著頂部區間）  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
+let STATS = [], FINVIZ = [], RANGE = 126, CUM_FROM = (() => { try { return localStorage.getItem('stock-dashboard:cum-from') || null; } catch { return null; } })();  // CUM_FROM：累積漲跌自選起始日（null＝跟著頂部區間）  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
 const charts = {};
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -810,12 +810,15 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
     const cf = document.getElementById('cum-from');
     try { cf.showPicker(); } catch { cf.focus(); cf.click(); }
   });
-  document.getElementById('cum-from').addEventListener('change', e => { CUM_FROM = e.target.value || null; renderTimeCharts(); });
+  document.getElementById('cum-from').addEventListener('change', e => {
+    CUM_FROM = e.target.value || null;
+    try { CUM_FROM ? localStorage.setItem('stock-dashboard:cum-from', CUM_FROM) : localStorage.removeItem('stock-dashboard:cum-from'); } catch {}
+    renderTimeCharts();
+  });
   document.querySelectorAll('.range button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.range button').forEach(x => x.classList.toggle('on', x === b));
     RANGE = +b.dataset.range;
     try { localStorage.setItem('stock-dashboard:range', RANGE); } catch {}
-    CUM_FROM = null;  // 換區間時，累積漲跌也回到區間起點
     renderPA(); renderTimeCharts();
   }));
   // 分類（股票／ETF 共用一個選擇）與期間；按鈕的亮起狀態由 renderSectors 統一處理
