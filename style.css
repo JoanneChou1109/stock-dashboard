@@ -426,3 +426,11 @@ table.hm .hm-name { padding: 1px 4px; margin-left: -4px; border-radius: 3px; }
 table.hm tbody tr:hover .hm-name,
 table.hm tbody tr:hover .hm-name .cnt,
 table.hm tbody tr:hover .hm-name .tw { background-color: #3d3d3d; color: #fff; }
+/* 游標所在日期的數值，顯示在卡片標題右邊（不蓋住折線圖）；空間不夠就換到標題下一行。
+   換不換行由固定的寬度基準決定，不看內容，所以滑鼠移進移出時版面不會跳動 */
+figcaption:has(.cap-info) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 2px; }
+figcaption > span.cap-info { flex: 1 1 440px; min-height: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+figcaption .cap-info .cd { font-weight: 600; color: var(--ink); }
+figcaption .cap-info .ci { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+figcaption .cap-info .ci i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+figcaption .cap-info b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }

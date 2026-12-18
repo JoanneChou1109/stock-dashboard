@@ -268,8 +268,16 @@ function renderTimeCharts() {
       title: { display: true, text: 'QQQ（$）', color: css('--ink-2') },
       ticks: { color: css('--ink-2'), maxTicksLimit: 6, callback: v => '$' + fmt(v, 0) },
     };
-    o.plugins.tooltip.callbacks.label = c =>
-      ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw) + '%'}`;
+    // 說明不蓋在圖上：改成顯示在標題「市場廣度」右邊
+    const cap = document.querySelector('#c-breadth').closest('figure').querySelector('figcaption');
+    const info = cap.querySelector('.cap-info') || cap.appendChild(Object.assign(document.createElement('span'), { className: 'cap-info' }));
+    o.plugins.tooltip = { enabled: false, mode: 'index', intersect: false, external: ({ tooltip }) => {
+      if (!tooltip.opacity || !tooltip.dataPoints?.length) { info.innerHTML = ''; return; }
+      const items = tooltip.dataPoints.filter(p => p.raw != null).map(p =>
+        `<span class="ci"><i style="background:${p.dataset.borderColor}"></i>${esc(p.dataset.label)} ` +
+        `<b>${p.dataset.yAxisID === 'y1' ? '$' + fmt(p.raw) : fmt(p.raw) + '%'}</b></span>`).join('');
+      info.innerHTML = `<span class="cd">${esc(tooltip.title?.[0] || '')}</span>${items}`;
+    } };
     const ds = (label, data, color, axis = 'y', extra = {}) => ({
       label, data, yAxisID: axis, borderColor: color, backgroundColor: color,
       borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
@@ -280,7 +288,7 @@ function renderTimeCharts() {
       ds('MMTW', col(rows, 16), css('--s4')),
       ds('MMFI', col(rows, 5), css('--s1')),
       ds('MMTH', col(rows, 6), css('--s2')),
-      ds('QQQ（右軸）', col(rows, 1), css('--ink'), 'y1', { borderWidth: 2.5, order: -1 }),
+      ds('QQQ', col(rows, 1), css('--ink'), 'y1', { borderWidth: 2.5, order: -1 }),
     ] }, options: o });
   }
   dual('c-dxygold', rows,
