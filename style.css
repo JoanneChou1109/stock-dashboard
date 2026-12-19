@@ -473,11 +473,11 @@ table.hm td.nm[data-tk] { cursor: pointer; }
 .tk-quote .down { color: var(--down); font-weight: 600; }
 .tk-6m { color: var(--ink-2); }
 .tk-qqq { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
-.tk-qqq i { display: inline-block; width: 10px; height: 2px; background: rgba(0, 0, 0, 0.12); border-radius: 1px; }
+.tk-qqq i { display: inline-block; width: 10px; height: 2px; background: rgba(0, 0, 0, 0.15); border-radius: 1px; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tk-qqq i { background: rgba(255, 255, 255, 0.12); }
+  :root:not([data-theme="light"]) .tk-qqq i { background: rgba(255, 255, 255, 0.15); }
 }
-:root[data-theme="dark"] .tk-qqq i { background: rgba(255, 255, 255, 0.12); }
+:root[data-theme="dark"] .tk-qqq i { background: rgba(255, 255, 255, 0.15); }
 .tk-dim { color: var(--ink-2); }
 .tk-body { position: relative; height: 260px; }
 .tk-cv { display: block; width: 100%; height: 100%; }
