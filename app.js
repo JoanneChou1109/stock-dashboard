@@ -947,9 +947,9 @@ function placeTickerPop(cell) {
   if (!tkPop || tkPop.hidden || !cell?.isConnected) return;
   const r = cell.getBoundingClientRect();
   if (r.bottom < 50 || r.top > window.innerHeight) { hideTickerPop(); return; }
-  const W = tkPop.offsetWidth || Math.min(476, window.innerWidth - 16);
-  const H = tkPop.offsetHeight || 264;
-  let left = r.right + 10, top;
+  const W = tkPop.offsetWidth || Math.min(572, window.innerWidth - 16);
+  const H = tkPop.offsetHeight || 320;
+  let left = r.right, top;
   if (left + W <= window.innerWidth - 8) {
     top = Math.max(58, Math.min(r.top + r.height / 2 - H / 2, window.innerHeight - H - 10));
   } else {

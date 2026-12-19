@@ -455,20 +455,20 @@ figcaption .cap-info b { color: var(--ink); font-weight: 600; font-variant-numer
 /* 熱力圖 ticker 名稱懸浮卡片：近六個月美國線（OHLC） */
 table.hm td.nm[data-tk] { cursor: pointer; }
 .tk-pop {
-  position: fixed; z-index: 40; width: min(476px, calc(100vw - 16px));
-  padding: 12px 14px 10px; border-radius: 12px;
+  position: fixed; z-index: 40; width: min(572px, calc(100vw - 16px));
+  padding: 14px 16px 12px; border-radius: 12px;
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--border);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
   pointer-events: none;
 }
 .tk-pop[hidden] { display: none; }
-.tk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 22px; margin-bottom: 6px; }
+.tk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 24px; margin-bottom: 8px; }
 .tk-title { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
-.tk-sym { font: 700 15px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.01em; }
-.tk-sub { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-quote { display: inline-flex; align-items: baseline; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; margin-left: auto; }
-.tk-px { font-size: 14px; font-weight: 700; color: var(--ink); }
+.tk-sym { font: 700 16px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.01em; }
+.tk-sub { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-quote { display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.tk-px { font-size: 15px; font-weight: 700; color: var(--ink); }
 .tk-quote .up { color: var(--up); font-weight: 600; }
 .tk-quote .down { color: var(--down); font-weight: 600; }
 .tk-6m { color: var(--ink-2); }
@@ -479,7 +479,7 @@ table.hm td.nm[data-tk] { cursor: pointer; }
 }
 :root[data-theme="dark"] .tk-qqq i { background: rgba(255, 255, 255, 0.25); }
 .tk-dim { color: var(--ink-2); }
-.tk-body { position: relative; height: 216px; }
+.tk-body { position: relative; height: 260px; }
 .tk-cv { display: block; width: 100%; height: 100%; }
 .tk-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--ink-2); }
 .tk-msg[hidden] { display: none; }
