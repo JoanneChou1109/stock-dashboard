@@ -460,7 +460,7 @@ table.hm td.nm[data-tk] { cursor: pointer; }
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--border);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
-  pointer-events: none;
+  pointer-events: auto;
 }
 .tk-pop[hidden] { display: none; }
 .tk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 24px; margin-bottom: 8px; }

@@ -747,7 +747,7 @@ const TK_STORE_KEY = 'stock-dashboard:tk-ohlc';
 const TK_TTL = 30 * 60 * 1000, TK_MAX_CACHE = 80;
 const TK_MEM = (() => { try { return JSON.parse(localStorage.getItem(TK_STORE_KEY)) || {}; } catch { return {}; } })();
 const TK_INFLIGHT = new Map();
-let tkPop = null, tkTimer = null, tkActive = null, tkCell = null;
+let tkPop = null, tkTimer = null, tkHideTimer = null, tkActive = null, tkCell = null;
 
 function saveTkCache() {
   try {
@@ -939,6 +939,8 @@ function ensureTickerPop() {
   tkPop.hidden = true;
   tkPop.innerHTML = `<div class="tk-head"><div class="tk-title"><b class="tk-sym"></b><span class="tk-sub"></span></div><div class="tk-quote"></div></div>` +
     `<div class="tk-body"><canvas class="tk-cv"></canvas><div class="tk-msg" hidden></div></div>`;
+  tkPop.addEventListener('pointerenter', cancelHideTickerPop);
+  tkPop.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') scheduleHideTickerPop(); });
   document.body.appendChild(tkPop);
   return tkPop;
 }
@@ -960,8 +962,19 @@ function placeTickerPop(cell) {
   tkPop.style.top = Math.round(top) + 'px';
 }
 
+function cancelHideTickerPop() {
+  clearTimeout(tkHideTimer); tkHideTimer = null;
+}
+
+function scheduleHideTickerPop() {
+  clearTimeout(tkTimer); tkTimer = null;
+  cancelHideTickerPop();
+  tkHideTimer = setTimeout(hideTickerPop, 120);
+}
+
 function hideTickerPop() {
   clearTimeout(tkTimer); tkTimer = null;
+  cancelHideTickerPop();
   tkActive = null; tkCell = null;
   if (tkPop) tkPop.hidden = true;
 }
@@ -1028,14 +1041,16 @@ function initTickerPop() {
   box.addEventListener('pointerover', e => {
     if (e.pointerType === 'touch') return;
     const cell = e.target.closest('td.nm[data-tk]');
-    if (!cell) { hideTickerPop(); return; }
+    if (!cell) { scheduleHideTickerPop(); return; }
+    cancelHideTickerPop();
     if (tkCell === cell && tkPop && !tkPop.hidden) return;
     clearTimeout(tkTimer);
     const delay = tkPop && !tkPop.hidden ? 35 : 70;
     tkTimer = setTimeout(() => showTickerPop(cell), delay);
   });
-  box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTickerPop(); });
+  box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') scheduleHideTickerPop(); });
   document.addEventListener('click', e => {
+    if (e.target.closest('.tk-pop')) return;
     const cell = e.target.closest('#hm td.nm[data-tk]');
     if (cell) { if (tkCell === cell && tkPop && !tkPop.hidden) hideTickerPop(); else showTickerPop(cell); }
     else if (tkPop && !tkPop.hidden) hideTickerPop();
