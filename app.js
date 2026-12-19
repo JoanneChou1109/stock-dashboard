@@ -940,7 +940,7 @@ function ensureTickerPop() {
   tkPop.innerHTML = `<div class="tk-head"><div class="tk-title"><b class="tk-sym"></b><span class="tk-sub"></span></div><div class="tk-quote"></div></div>` +
     `<div class="tk-body"><canvas class="tk-cv"></canvas><div class="tk-msg" hidden></div></div>`;
   tkPop.addEventListener('pointerenter', cancelHideTickerPop);
-  tkPop.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') scheduleHideTickerPop(); });
+  tkPop.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTickerPop(); });
   document.body.appendChild(tkPop);
   return tkPop;
 }
