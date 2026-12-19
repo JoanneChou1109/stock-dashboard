@@ -901,7 +901,7 @@ function drawOhlcBars(canvas, bars, qqqBars = []) {
     ctx.stroke();
   }
 
-  // 重疊 QQQ 收盤折線（獨立 Y 軸縮放；黑色 25% 透明度）
+  // 重疊 QQQ 收盤折線（獨立 Y 軸縮放；黑色 12% 透明度）
   if (qqqBars && qqqBars.length) {
     const qMap = new Map(qqqBars.map(b => [b[0], b[4]]));
     const pts = [];
@@ -917,7 +917,7 @@ function drawOhlcBars(canvas, bars, qqqBars = []) {
       const isDark = document.documentElement.dataset.theme === 'dark' ||
         (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
       ctx.save();
-      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)';
       ctx.lineWidth = 1.5;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
