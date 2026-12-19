@@ -302,8 +302,8 @@ function renderTimeCharts() {
     { label: 'IWM', data: cum(3) }, { label: 'RSP', data: cum(4), dash: true },
   ], { suffix: '%', zero: true });
 
-  // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走。QQQ 用右軸（股價）
-  {
+  // 左軸 %、右軸 QQQ 股價（$）
+  const lineWithQqq = (id, series) => {
     const o = baseOptions({ suffix: '%', legend: true });
     o.scales.y1 = {
       position: 'right', beginAtZero: false, grace: '5%', grid: { display: false }, border: { display: false },
@@ -317,14 +317,19 @@ function renderTimeCharts() {
       borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
       pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true, ...extra,
     });
-    draw('c-breadth', { type: 'line', data: { labels: rows.map(r => md(r[0])), datasets: [
-      ds('MMFD', col(rows, 15), css('--s3')),
-      ds('MMTW', col(rows, 16), css('--s4')),
-      ds('MMFI', col(rows, 5), css('--s1')),
-      ds('MMTH', col(rows, 6), css('--s2')),
+    draw(id, { type: 'line', data: { labels: rows.map(r => md(r[0])), datasets: [
+      ...series.map(s => ds(s.label, s.data, css(s.color))),
       ds('QQQ', col(rows, 1), css('--ink'), 'y1', { borderWidth: 2.5, order: -1 }),
     ] }, options: o });
-  }
+  };
+
+  // 順序 MMFD、MMTW、MMFI、MMTH；顏色固定跟著指標走。QQQ 用右軸（股價）
+  lineWithQqq('c-breadth', [
+    { label: 'MMFD', data: col(rows, 15), color: '--s3' },
+    { label: 'MMTW', data: col(rows, 16), color: '--s4' },
+    { label: 'MMFI', data: col(rows, 5), color: '--s1' },
+    { label: 'MMTH', data: col(rows, 6), color: '--s2' },
+  ]);
   dual('c-dxygold', rows,
     { label: 'DXY', i: 7, title: 'DXY', tick: v => fmt(v, 0), tip: v => fmt(v) },
     { label: '黃金', i: 8, title: '黃金（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v, 1) });
@@ -332,7 +337,10 @@ function renderTimeCharts() {
     { label: '高收益債利差', i: 13, title: '高收益債利差（%）', tick: v => fmt(v, 1) + '%', tip: v => fmt(v) + '%' },
     { label: '2s10s', i: 12, title: '2s10s（%）', tick: v => fmt(v, 2) + '%', tip: v => fmt(v) + '%' });
   line('c-wti', rows, [{ label: 'WTI', data: col(rows, 9) }]);
-  line('c-infl', rows, [{ label: '10Y 通膨預期', data: col(rows, 10) }, { label: '實質利率', data: col(rows, 11) }], { suffix: '%' });
+  lineWithQqq('c-infl', [
+    { label: '10Y 通膨預期', data: col(rows, 10), color: '--s1' },
+    { label: '實質利率', data: col(rows, 11), color: '--s2' },
+  ]);
   dual('c-xlyxlp', rows,
     { label: 'XLY/XLP', i: 14, title: 'XLY/XLP', tick: v => fmt(v, 2), tip: v => fmt(v, 3) },
     { label: 'SPY', i: 2, title: 'SPY（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v) });
@@ -699,16 +707,18 @@ function renderSectors() {
     const nm = canOpen
       ? `<button class="hm-name" data-k="${esc(r.name)}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span>${esc(r.name)}<span class="cnt">${r.n}</span></button>`
       : `<span class="hm-name">${esc(r.name)}${r.sub ? `<span class="cnt">${esc(r.sub)}</span>` : ''}</span>`;
-    html += `<tr><td class="nm">${nm}</td>${dates.map((_, j) => rankCell(r, j)).join('')}<td class="cum">${arrow(r.delta)}</td></tr>`;
+    const tkAttr = canOpen ? '' : ` data-tk="${esc(r.name)}" data-sub="${esc([r.sub, r.group].filter(Boolean).join(' · '))}"`;
+    html += `<tr><td class="nm"${tkAttr}>${nm}</td>${dates.map((_, j) => rankCell(r, j)).join('')}<td class="cum">${arrow(r.delta)}</td></tr>`;
     if (open) {
       r.members.map(t => ({ t, v: (HM.rs[t]?.[HM_U] || []).slice(from) })).filter(x => x.v.some(v => v != null))
         .sort((a, b) => (b.v[ci] ?? -1) - (a.v[ci] ?? -1))
         .forEach(({ t, v }) => {
           const dv = v[L - 1] == null || v[L - 1 - K] == null ? null : v[L - 1] - v[L - 1 - K];
-          html += `<tr class="mem"><td class="nm"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => rsCell(t, x, dates[j], j)).join('')}<td class="cum">${arrow(dv)}</td></tr>`;
+          html += `<tr class="mem"><td class="nm" data-tk="${esc(t)}" data-sub="${esc(r.name)}"><span class="hm-name">${esc(t)}</span></td>${v.map((x, j) => rsCell(t, x, dates[j], j)).join('')}<td class="cum">${arrow(dv)}</td></tr>`;
         });
     }
   });
+  hideTickerPop();
   box.innerHTML = html + '</tbody></table>';
   box.querySelectorAll('button.hm-name').forEach(b => b.onclick = () => {
     const k = SEC_LEVEL + ':' + b.dataset.k; HM_OPEN.has(k) ? HM_OPEN.delete(k) : HM_OPEN.add(k); renderSectors();
@@ -729,6 +739,273 @@ function renderSectors() {
     (SEC_LEVEL === 'industry' ? '官方產業依 Nasdaq 的產業分類，成分股不足 3 檔的產業不列。' : '') +
     (HM.pending ? `（全市場股價還在分批下載，尚缺 ${HM.pending} 檔，這幾天名次可能小幅變動。）` : '') +
     `最右欄＝${K} ${U}前到現在的名次變化（▲ 進步）。`;
+}
+
+/* ---------- 熱力圖代號預覽：游標停在 ticker 名稱上，顯示過去六個月美國線 ---------- */
+const FINMIND_API = 'https://api.finmindtrade.com/api/v4/data';
+const TK_STORE_KEY = 'stock-dashboard:tk-ohlc';
+const TK_TTL = 30 * 60 * 1000, TK_MAX_CACHE = 80;
+const TK_MEM = (() => { try { return JSON.parse(localStorage.getItem(TK_STORE_KEY)) || {}; } catch { return {}; } })();
+const TK_INFLIGHT = new Map();
+let tkPop = null, tkTimer = null, tkActive = null, tkCell = null;
+
+function saveTkCache() {
+  try {
+    const entries = Object.entries(TK_MEM).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, TK_MAX_CACHE);
+    const trimmed = Object.fromEntries(entries);
+    Object.keys(TK_MEM).forEach(k => { if (!(k in trimmed)) delete TK_MEM[k]; });
+    localStorage.setItem(TK_STORE_KEY, JSON.stringify(trimmed));
+  } catch {}
+}
+
+function tkFresh(rec) {
+  if (!rec?.bars?.length) return false;
+  if (Date.now() - (rec.at || 0) < TK_TTL) return true;
+  return !!(HM?._updated && rec.bars[rec.bars.length - 1][0] >= HM._updated);
+}
+
+async function getTickerBars(sym) {
+  if (tkFresh(TK_MEM[sym])) { TK_MEM[sym].at = Date.now(); return TK_MEM[sym].bars; }
+  if (TK_INFLIGHT.has(sym)) return TK_INFLIGHT.get(sym);
+  const p = (async () => {
+    const ref = HM?._updated || new Date().toISOString().slice(0, 10);
+    const [ry, rm] = ref.split('-').map(Number);
+    const sd = new Date(Date.UTC(ry, rm - 1 - 7, 1)).toISOString().slice(0, 10);
+    const apiSym = sym.replace(/\./g, '-');  // BRK.B → BRK-B
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 10000);
+    let j;
+    try {
+      const url = `${FINMIND_API}?${new URLSearchParams({ dataset: 'USStockPrice', data_id: apiSym, start_date: sd })}`;
+      j = await (await fetch(url, { signal: ctl.signal })).json();
+    } finally { clearTimeout(t); }
+    if (j.status === 402) throw new Error('FinMind 這小時免費額度已滿，稍後再試');
+    if (j.status !== 200) throw new Error(j.msg || '讀取價格失敗');
+    const all = (j.data || [])
+      .filter(r => r.Open > 0 && r.High > 0 && r.Low > 0 && r.Close > 0 && DATE_RE.test(r.date))
+      .map(r => [r.date, +r.Open.toFixed(2), +r.High.toFixed(2), +r.Low.toFixed(2), +r.Close.toFixed(2)])
+      .sort((a, b) => a[0] < b[0] ? -1 : 1);
+    if (!all.length) return [];
+    const [ey, em, ed] = all[all.length - 1][0].split('-').map(Number);
+    const cut = new Date(Date.UTC(ey, em - 1 - 6, ed)).toISOString().slice(0, 10);
+    const bars = all.filter(b => b[0] >= cut);
+    TK_MEM[sym] = { at: Date.now(), bars };
+    saveTkCache();
+    return bars;
+  })().finally(() => TK_INFLIGHT.delete(sym));
+  TK_INFLIGHT.set(sym, p);
+  return p;
+}
+
+function klineBarColors() {
+  let up = '#1565c0', dn = '#c2185b';
+  try {
+    const K = JSON.parse(localStorage.getItem('stock-dashboard:kline'));
+    if (K?.up) up = K.up;
+    if (K?.dn) dn = K.dn;
+  } catch {}
+  const isDark = document.documentElement.dataset.theme === 'dark' ||
+    (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (isDark) {
+    if (up === '#1565c0') up = '#4db8ff';
+    if (dn === '#c2185b') dn = '#ff5c8a';
+  }
+  return [up, dn];
+}
+
+function niceStep(range, target = 4) {
+  if (!(range > 0)) return 1;
+  const rough = range / target, pow = Math.pow(10, Math.floor(Math.log10(rough))), f = rough / pow;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pow;
+}
+
+function drawOhlcBars(canvas, bars) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = Math.max(200, Math.round(rect.width)), H = Math.max(120, Math.round(rect.height));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const font = '10px ' + (Chart.defaults.font.family || 'system-ui, sans-serif');
+  ctx.font = font;
+  const ink2 = css('--ink-2'), grid = css('--grid'), axis = css('--axis');
+  let lo = Infinity, hi = -Infinity;
+  bars.forEach(b => { if (b[3] < lo) lo = b[3]; if (b[2] > hi) hi = b[2]; });
+  const span = (hi - lo) || (hi * 0.04) || 1;
+  const step = niceStep(span, 3.5);
+  const dp = step >= 1 && Number.isInteger(step) ? 0 : Math.round(step * 10) === step * 10 ? 1 : 2;
+  const pad = span * 0.06, yMin = lo - pad, yMax = hi + pad;
+
+  const ticks = [];
+  let maxW = 0;
+  for (let v = Math.ceil(yMin / step) * step; v <= yMax + step * 1e-6; v += step) {
+    const val = +v.toFixed(4), txt = '$' + fmt(val, dp);
+    ticks.push([val, txt]);
+    maxW = Math.max(maxW, ctx.measureText(txt).width);
+  }
+  const axisW = Math.max(34, Math.ceil(maxW) + 8);
+  const plotL = 2, plotR = W - axisW, plotW = plotR - plotL;
+  const plotT = 4, plotB = H - 17, plotH = plotB - plotT;
+  const yOf = v => plotT + (1 - (v - yMin) / (yMax - yMin)) * plotH;
+
+  // 水平格線與右側價格刻度
+  ctx.lineWidth = 1;
+  ticks.forEach(([val, txt]) => {
+    const y = Math.round(yOf(val)) + 0.5;
+    if (y < plotT + 4 || y > plotB - 4) return;
+    ctx.strokeStyle = grid;
+    ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke();
+    ctx.fillStyle = ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, plotR + 5, y);
+  });
+
+  // 底部時間軸與月份刻度
+  ctx.strokeStyle = axis;
+  ctx.beginPath(); ctx.moveTo(plotL, Math.round(plotB) + 0.5); ctx.lineTo(plotR, Math.round(plotB) + 0.5); ctx.stroke();
+  const sp = plotW / bars.length;
+  const xOf = i => plotL + (i + 0.5) * sp;
+  ctx.fillStyle = ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  let lastX = -999;
+  bars.forEach((b, i) => {
+    if (i > 0 && b[0].slice(0, 7) !== bars[i - 1][0].slice(0, 7)) {
+      const x = xOf(i);
+      if (x >= plotL + 14 && x <= plotR - 14 && x - lastX >= 34) {
+        ctx.fillText(md(b[0]), x, plotB + 4);
+        lastX = x;
+      }
+    }
+  });
+  if (lastX < 0 && bars.length) {
+    ctx.textAlign = 'left'; ctx.fillText(md(bars[0][0]), plotL, plotB + 4);
+    if (bars.length > 1) { ctx.textAlign = 'right'; ctx.fillText(md(bars[bars.length - 1][0]), plotR, plotB + 4); }
+  }
+
+  // 美國線（OHLC Bar）：直線最高～最低、左橫開盤、右橫收盤；顏色與 K 線圖分頁同步
+  const [upColor, dnColor] = klineBarColors();
+  const half = Math.max(0.85, Math.min(sp * 0.4, 5));
+  ctx.lineWidth = sp < 2.8 ? 1.05 : sp < 3.6 ? 1.3 : 1.5;
+  ctx.lineCap = 'butt';
+  for (const dir of [true, false]) {
+    ctx.strokeStyle = dir ? upColor : dnColor;
+    ctx.beginPath();
+    for (let i = 0; i < bars.length; i++) {
+      const [, o, h, l, c] = bars[i];
+      if ((c >= o) !== dir) continue;
+      const x = xOf(i), yo = yOf(o), yh = yOf(h), yl = yOf(l), yc = yOf(c);
+      ctx.moveTo(x, yh); ctx.lineTo(x, yl);
+      ctx.moveTo(x - half, yo); ctx.lineTo(x, yo);
+      ctx.moveTo(x, yc); ctx.lineTo(x + half, yc);
+    }
+    ctx.stroke();
+  }
+}
+
+function ensureTickerPop() {
+  if (tkPop) return tkPop;
+  tkPop = document.createElement('div');
+  tkPop.className = 'tk-pop';
+  tkPop.hidden = true;
+  tkPop.innerHTML = `<div class="tk-head"><div class="tk-title"><b class="tk-sym"></b><span class="tk-sub"></span></div><div class="tk-quote"></div></div>` +
+    `<div class="tk-body"><canvas class="tk-cv"></canvas><div class="tk-msg" hidden></div></div>`;
+  document.body.appendChild(tkPop);
+  return tkPop;
+}
+
+function placeTickerPop(cell) {
+  if (!tkPop || tkPop.hidden || !cell?.isConnected) return;
+  const r = cell.getBoundingClientRect();
+  if (r.bottom < 50 || r.top > window.innerHeight) { hideTickerPop(); return; }
+  const W = tkPop.offsetWidth || Math.min(357, window.innerWidth - 16);
+  const H = tkPop.offsetHeight || 198;
+  let left = r.right + 10, top;
+  if (left + W <= window.innerWidth - 8) {
+    top = Math.max(58, Math.min(r.top + r.height / 2 - H / 2, window.innerHeight - H - 10));
+  } else {
+    left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8));
+    top = r.bottom + 8 + H <= window.innerHeight - 8 ? r.bottom + 8 : Math.max(58, r.top - H - 8);
+  }
+  tkPop.style.left = Math.round(left) + 'px';
+  tkPop.style.top = Math.round(top) + 'px';
+}
+
+function hideTickerPop() {
+  clearTimeout(tkTimer); tkTimer = null;
+  tkActive = null; tkCell = null;
+  if (tkPop) tkPop.hidden = true;
+}
+
+async function showTickerPop(cell) {
+  const sym = cell.dataset.tk;
+  if (!sym) return;
+  tkActive = sym; tkCell = cell;
+  const pop = ensureTickerPop();
+  const rsArr = HM?.rs?.[sym]?.d || HM?.rs?.[sym]?.w;
+  const latestRs = rsArr ? [...rsArr].reverse().find(v => v != null) : null;
+  const subParts = [cell.dataset.sub, latestRs != null ? `RS ${latestRs}` : ''].filter(Boolean);
+  pop.querySelector('.tk-sym').textContent = sym;
+  pop.querySelector('.tk-sub').textContent = subParts.join(' · ');
+  const quote = pop.querySelector('.tk-quote'), cv = pop.querySelector('.tk-cv'), msg = pop.querySelector('.tk-msg');
+
+  const renderBars = bars => {
+    if (!bars.length) {
+      cv.style.visibility = 'hidden'; msg.hidden = false;
+      msg.textContent = '找不到近 6 個月價格資料'; quote.innerHTML = '';
+      return;
+    }
+    msg.hidden = true; cv.style.visibility = 'visible';
+    const last = bars[bars.length - 1], prev = bars[bars.length - 2], first = bars[0];
+    const d1 = prev ? (last[4] / prev[4] - 1) * 100 : null;
+    const d6 = bars.length > 1 ? (last[4] / first[4] - 1) * 100 : null;
+    quote.innerHTML = `<b class="tk-px">$${fmt(last[4])}</b>` +
+      (d1 == null ? '' : `<span class="${d1 >= 0 ? 'up' : 'down'}">${sign(d1, 2, '%')}</span>`) +
+      (d6 == null ? '' : `<span class="tk-6m">6M <b class="${d6 >= 0 ? 'up' : 'down'}">${sign(d6, 2, '%')}</b></span>`);
+    drawOhlcBars(cv, bars);
+  };
+
+  pop.hidden = false;
+  if (tkFresh(TK_MEM[sym])) {
+    renderBars(TK_MEM[sym].bars);
+    placeTickerPop(cell);
+    return;
+  }
+  quote.innerHTML = '<span class="tk-dim">近 6 個月日線</span>';
+  cv.style.visibility = 'hidden';
+  msg.hidden = false; msg.textContent = '讀取中…';
+  placeTickerPop(cell);
+  try {
+    const bars = await getTickerBars(sym);
+    if (tkActive !== sym) return;
+    renderBars(bars);
+    placeTickerPop(cell);
+  } catch (err) {
+    if (tkActive !== sym) return;
+    cv.style.visibility = 'hidden'; msg.hidden = false;
+    msg.textContent = err?.name === 'AbortError' ? '讀取逾時，請再試一次' : (err?.message || '讀取價格失敗');
+    quote.innerHTML = '';
+  }
+}
+
+function initTickerPop() {
+  const box = document.getElementById('hm');
+  box.addEventListener('pointerover', e => {
+    if (e.pointerType === 'touch') return;
+    const cell = e.target.closest('td.nm[data-tk]');
+    if (!cell) { hideTickerPop(); return; }
+    if (tkCell === cell && tkPop && !tkPop.hidden) return;
+    clearTimeout(tkTimer);
+    const delay = tkPop && !tkPop.hidden ? 35 : 70;
+    tkTimer = setTimeout(() => showTickerPop(cell), delay);
+  });
+  box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTickerPop(); });
+  document.addEventListener('click', e => {
+    const cell = e.target.closest('#hm td.nm[data-tk]');
+    if (cell) { if (tkCell === cell && tkPop && !tkPop.hidden) hideTickerPop(); else showTickerPop(cell); }
+    else if (tkPop && !tkPop.hidden) hideTickerPop();
+  });
+  box.addEventListener('scroll', hideTickerPop, { passive: true });
+  window.addEventListener('scroll', () => { if (tkPop && !tkPop.hidden) hideTickerPop(); }, { passive: true });
 }
 
 // 筆記：讀「心得」分頁的「筆記」欄，顯示最新一天有寫筆記的那篇
@@ -824,6 +1101,7 @@ function renderAll() { renderKpis(); renderPA(); renderTimeCharts(); renderSecto
   // 分類（股票／ETF 共用一個選擇）與期間；按鈕的亮起狀態由 renderSectors 統一處理
   document.querySelectorAll('#sec-levels [data-level]').forEach(b => b.addEventListener('click', () => { SEC_LEVEL = b.dataset.level; renderSectors(); }));
   document.querySelectorAll('#hm-unit [data-u]').forEach(b => b.addEventListener('click', () => { HM_U = b.dataset.u; HM_COL = null; renderSectors(); }));
+  initTickerPop();
   loadHeatmap();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
 

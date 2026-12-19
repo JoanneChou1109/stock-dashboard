@@ -451,3 +451,29 @@ figcaption .cap-info b { color: var(--ink); font-weight: 600; font-variant-numer
 /* 圖表區塊：區塊與內層格線不自成一格，卡片全部排在 .flow 這一個格線裡 */
 .flow > section, .flow > section > .grid { display: contents; }
 .flow { margin-top: 12px; }
+
+/* 熱力圖 ticker 名稱懸浮卡片：近六個月美國線（OHLC） */
+table.hm td.nm[data-tk] { cursor: pointer; }
+.tk-pop {
+  position: fixed; z-index: 40; width: min(357px, calc(100vw - 16px));
+  padding: 9px 11px 8px; border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+.tk-pop[hidden] { display: none; }
+.tk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; min-height: 18px; margin-bottom: 4px; }
+.tk-title { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.tk-sym { font: 700 13.5px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.01em; }
+.tk-sub { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-quote { display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.tk-px { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.tk-quote .up { color: var(--up); font-weight: 600; }
+.tk-quote .down { color: var(--down); font-weight: 600; }
+.tk-6m { color: var(--ink-2); }
+.tk-dim { color: var(--ink-2); }
+.tk-body { position: relative; height: 162px; }
+.tk-cv { display: block; width: 100%; height: 100%; }
+.tk-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--ink-2); }
+.tk-msg[hidden] { display: none; }
