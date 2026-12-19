@@ -721,7 +721,11 @@ function renderSectors() {
   hideTickerPop();
   box.innerHTML = html + '</tbody></table>';
   box.querySelectorAll('button.hm-name').forEach(b => b.onclick = () => {
-    const k = SEC_LEVEL + ':' + b.dataset.k; HM_OPEN.has(k) ? HM_OPEN.delete(k) : HM_OPEN.add(k); renderSectors();
+    const k = SEC_LEVEL + ':' + b.dataset.k;
+    const wasOpen = HM_OPEN.has(k);
+    HM_OPEN.clear();
+    if (!wasOpen) HM_OPEN.add(k);
+    renderSectors();
   });
   box.querySelectorAll('th.dt').forEach(th => th.onclick = () => {
     HM_KEEP_SCROLL = box.scrollLeft;
