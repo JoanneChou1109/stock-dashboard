@@ -252,7 +252,7 @@ function line(id, rows, series, opts = {}) {
   const colors = ['--s1', '--s2', '--s3', '--s4'].map(css);
   const datasets = series.map((s, n) => ({
     label: s.label, data: s.data, borderColor: s.color ? css(s.color) : colors[n], backgroundColor: s.color ? css(s.color) : colors[n],
-    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
     pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
     borderDash: s.dash ? [5, 4] : undefined,
   }));
@@ -275,7 +275,7 @@ function dual(id, rows, left, right) {
     ` ${c.dataset.label}：${c.raw == null ? '—' : (c.dataset.yAxisID === 'y1' ? right : left).tip(c.raw)}`;
   const ds = (s, axisId, color) => ({
     label: s.label, data: col(rows, s.i), yAxisID: axisId, borderColor: color, backgroundColor: color,
-    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
     pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
   });
   draw(id, { type: 'line',
@@ -314,12 +314,12 @@ function renderTimeCharts() {
       ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw) + '%'}`;
     const ds = (label, data, color, axis = 'y', extra = {}) => ({
       label, data, yAxisID: axis, borderColor: color, backgroundColor: color,
-      borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+      borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
       pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true, ...extra,
     });
     draw(id, { type: 'line', data: { labels: rows.map(r => md(r[0])), datasets: [
       ...series.map(s => ds(s.label, s.data, css(s.color))),
-      ds('QQQ', col(rows, 1), css('--ink'), 'y1', { borderWidth: 2.5, order: -1 }),
+      ds('QQQ', col(rows, 1), css('--ink'), 'y1', { order: -1 }),
     ] }, options: o });
   };
 
@@ -357,14 +357,14 @@ function renderTimeCharts() {
     ` ${c.dataset.label}：${c.raw == null ? '—' : c.dataset.yAxisID === 'y1' ? '$' + fmt(c.raw) : fmt(c.raw, 0) + ' 檔'}`;
   const priceLine = (label, i, color) => ({
     type: 'line', label, data: fv.map(r => num(r[i])), yAxisID: 'y1', order: 0,
-    borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
+    borderColor: color, backgroundColor: color, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4,
     pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'), tension: 0.25, spanGaps: true,
   });
   draw('c-finviz', {
     type: 'bar',
     data: { labels: fv.map(r => md(r[0])), datasets: [
       { type: 'line', label: '篩選檔數', data: fv.map(r => num(r[1])), yAxisID: 'y', order: 1,
-        borderColor: css('--ink-2'), backgroundColor: css('--ink-2'), borderWidth: 2, borderDash: [6, 4],
+        borderColor: css('--ink-2'), backgroundColor: css('--ink-2'), borderWidth: 1.5, borderDash: [6, 4],
         pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
         tension: 0.25, spanGaps: true },
       priceLine('QQQ', 3, css('--s1')),
@@ -409,7 +409,7 @@ function renderDist(rows, items) {
   };
   o.onHover = (_e, els) => paReadout(els.length ? rows[els[0].index] : rows[rows.length - 1]);
   const ink = css('--ink'), q = css('--ink-2');
-  const base = { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+  const base = { borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
     pointHoverBorderColor: css('--surface'), tension: 0.3, spanGaps: true };
   const datasets = [
     { ...base, label: '距 10 EMA', data: rows.map(r => r.dist), borderColor: ink, backgroundColor: ink,
@@ -532,11 +532,11 @@ function renderPA() {
     data: {
       labels: rows.map(r => md(r.date)),
       datasets: [
-        { label: '收盤', data: rows.map(r => r.close), borderColor: ink, backgroundColor: ink, borderWidth: 2,
+        { label: '收盤', data: rows.map(r => r.close), borderColor: ink, backgroundColor: ink, borderWidth: 1.5,
           pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
           tension: 0.3, order: 0, hidden: !showClose,
           fill: showClose && showEma ? { target: 1, above: css('--fill-up'), below: css('--fill-down') } : false },
-        { label: '10 EMA', data: rows.map(r => r.ema), borderColor: ema, backgroundColor: ema, borderWidth: 2,
+        { label: '10 EMA', data: rows.map(r => r.ema), borderColor: ema, backgroundColor: ema, borderWidth: 1.5,
           pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'),
           tension: 0.3, order: 1, fill: false, hidden: !showEma },
       ],
