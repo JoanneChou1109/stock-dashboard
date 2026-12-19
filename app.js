@@ -819,7 +819,7 @@ function niceStep(range, target = 4) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pow;
 }
 
-function drawOhlcBars(canvas, bars) {
+function drawOhlcBars(canvas, bars, qqqBars = []) {
   const rect = canvas.parentElement.getBoundingClientRect();
   const W = Math.max(260, Math.round(rect.width)), H = Math.max(160, Math.round(rect.height));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -900,6 +900,36 @@ function drawOhlcBars(canvas, bars) {
     }
     ctx.stroke();
   }
+
+  // 重疊 QQQ 收盤折線（獨立 Y 軸縮放；黑色 50% 透明度）
+  if (qqqBars && qqqBars.length) {
+    const qMap = new Map(qqqBars.map(b => [b[0], b[4]]));
+    const pts = [];
+    let qLo = Infinity, qHi = -Infinity;
+    for (let i = 0; i < bars.length; i++) {
+      const v = qMap.get(bars[i][0]);
+      if (v != null) { pts.push([i, v]); if (v < qLo) qLo = v; if (v > qHi) qHi = v; }
+    }
+    if (pts.length > 1) {
+      const qSpan = (qHi - qLo) || (qHi * 0.04) || 1;
+      const qPad = qSpan * 0.06, qMin = qLo - qPad, qMax = qHi + qPad;
+      const qyOf = v => plotT + (1 - (v - qMin) / (qMax - qMin)) * plotH;
+      const isDark = document.documentElement.dataset.theme === 'dark' ||
+        (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      ctx.save();
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach(([i, v], k) => {
+        const x = xOf(i), y = qyOf(v);
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function ensureTickerPop() {
@@ -948,7 +978,7 @@ async function showTickerPop(cell) {
   pop.querySelector('.tk-sub').textContent = subParts.join(' · ');
   const quote = pop.querySelector('.tk-quote'), cv = pop.querySelector('.tk-cv'), msg = pop.querySelector('.tk-msg');
 
-  const renderBars = bars => {
+  const renderBars = (bars, qqqBars) => {
     if (!bars.length) {
       cv.style.visibility = 'hidden'; msg.hidden = false;
       msg.textContent = '找不到近 6 個月價格資料'; quote.innerHTML = '';
@@ -958,15 +988,18 @@ async function showTickerPop(cell) {
     const last = bars[bars.length - 1], prev = bars[bars.length - 2], first = bars[0];
     const d1 = prev ? (last[4] / prev[4] - 1) * 100 : null;
     const d6 = bars.length > 1 ? (last[4] / first[4] - 1) * 100 : null;
+    const qqqTag = sym !== 'QQQ' && qqqBars?.length ? `<span class="tk-qqq"><i></i>QQQ</span>` : '';
     quote.innerHTML = `<b class="tk-px">$${fmt(last[4])}</b>` +
       (d1 == null ? '' : `<span class="${d1 >= 0 ? 'up' : 'down'}">${sign(d1, 2, '%')}</span>`) +
-      (d6 == null ? '' : `<span class="tk-6m">6M <b class="${d6 >= 0 ? 'up' : 'down'}">${sign(d6, 2, '%')}</b></span>`);
-    drawOhlcBars(cv, bars);
+      (d6 == null ? '' : `<span class="tk-6m">6M <b class="${d6 >= 0 ? 'up' : 'down'}">${sign(d6, 2, '%')}</b></span>`) +
+      qqqTag;
+    drawOhlcBars(cv, bars, sym === 'QQQ' ? [] : qqqBars);
   };
 
   pop.hidden = false;
-  if (tkFresh(TK_MEM[sym])) {
-    renderBars(TK_MEM[sym].bars);
+  const needQqq = sym !== 'QQQ';
+  if (tkFresh(TK_MEM[sym]) && (!needQqq || tkFresh(TK_MEM.QQQ))) {
+    renderBars(TK_MEM[sym].bars, needQqq ? TK_MEM.QQQ.bars : []);
     placeTickerPop(cell);
     return;
   }
@@ -975,9 +1008,12 @@ async function showTickerPop(cell) {
   msg.hidden = false; msg.textContent = '讀取中…';
   placeTickerPop(cell);
   try {
-    const bars = await getTickerBars(sym);
+    const [bars, qqqBars] = await Promise.all([
+      getTickerBars(sym),
+      needQqq ? getTickerBars('QQQ').catch(() => []) : Promise.resolve([]),
+    ]);
     if (tkActive !== sym) return;
-    renderBars(bars);
+    renderBars(bars, qqqBars);
     placeTickerPop(cell);
   } catch (err) {
     if (tkActive !== sym) return;
