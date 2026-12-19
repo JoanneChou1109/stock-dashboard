@@ -821,20 +821,20 @@ function niceStep(range, target = 4) {
 
 function drawOhlcBars(canvas, bars) {
   const rect = canvas.parentElement.getBoundingClientRect();
-  const W = Math.max(200, Math.round(rect.width)), H = Math.max(120, Math.round(rect.height));
+  const W = Math.max(260, Math.round(rect.width)), H = Math.max(160, Math.round(rect.height));
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
-  const font = '10px ' + (Chart.defaults.font.family || 'system-ui, sans-serif');
+  const font = '11px ' + (Chart.defaults.font.family || 'system-ui, sans-serif');
   ctx.font = font;
   const ink2 = css('--ink-2'), grid = css('--grid'), axis = css('--axis');
   let lo = Infinity, hi = -Infinity;
   bars.forEach(b => { if (b[3] < lo) lo = b[3]; if (b[2] > hi) hi = b[2]; });
   const span = (hi - lo) || (hi * 0.04) || 1;
-  const step = niceStep(span, 3.5);
+  const step = niceStep(span, 4);
   const dp = step >= 1 && Number.isInteger(step) ? 0 : Math.round(step * 10) === step * 10 ? 1 : 2;
   const pad = span * 0.06, yMin = lo - pad, yMax = hi + pad;
 
@@ -845,9 +845,9 @@ function drawOhlcBars(canvas, bars) {
     ticks.push([val, txt]);
     maxW = Math.max(maxW, ctx.measureText(txt).width);
   }
-  const axisW = Math.max(34, Math.ceil(maxW) + 8);
+  const axisW = Math.max(40, Math.ceil(maxW) + 10);
   const plotL = 2, plotR = W - axisW, plotW = plotR - plotL;
-  const plotT = 4, plotB = H - 17, plotH = plotB - plotT;
+  const plotT = 6, plotB = H - 20, plotH = plotB - plotT;
   const yOf = v => plotT + (1 - (v - yMin) / (yMax - yMin)) * plotH;
 
   // 水平格線與右側價格刻度
@@ -858,7 +858,7 @@ function drawOhlcBars(canvas, bars) {
     ctx.strokeStyle = grid;
     ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke();
     ctx.fillStyle = ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(txt, plotR + 5, y);
+    ctx.fillText(txt, plotR + 6, y);
   });
 
   // 底部時間軸與月份刻度
@@ -871,21 +871,21 @@ function drawOhlcBars(canvas, bars) {
   bars.forEach((b, i) => {
     if (i > 0 && b[0].slice(0, 7) !== bars[i - 1][0].slice(0, 7)) {
       const x = xOf(i);
-      if (x >= plotL + 14 && x <= plotR - 14 && x - lastX >= 34) {
-        ctx.fillText(md(b[0]), x, plotB + 4);
+      if (x >= plotL + 18 && x <= plotR - 18 && x - lastX >= 42) {
+        ctx.fillText(md(b[0]), x, plotB + 5);
         lastX = x;
       }
     }
   });
   if (lastX < 0 && bars.length) {
-    ctx.textAlign = 'left'; ctx.fillText(md(bars[0][0]), plotL, plotB + 4);
-    if (bars.length > 1) { ctx.textAlign = 'right'; ctx.fillText(md(bars[bars.length - 1][0]), plotR, plotB + 4); }
+    ctx.textAlign = 'left'; ctx.fillText(md(bars[0][0]), plotL, plotB + 5);
+    if (bars.length > 1) { ctx.textAlign = 'right'; ctx.fillText(md(bars[bars.length - 1][0]), plotR, plotB + 5); }
   }
 
   // 美國線（OHLC Bar）：直線最高～最低、左橫開盤、右橫收盤；顏色與 K 線圖分頁同步
   const [upColor, dnColor] = klineBarColors();
-  const half = Math.max(0.85, Math.min(sp * 0.4, 5));
-  ctx.lineWidth = sp < 2.8 ? 1.05 : sp < 3.6 ? 1.3 : 1.5;
+  const half = Math.max(1.1, Math.min(sp * 0.42, 5.5));
+  ctx.lineWidth = sp < 3.6 ? 1.3 : 1.5;
   ctx.lineCap = 'butt';
   for (const dir of [true, false]) {
     ctx.strokeStyle = dir ? upColor : dnColor;
@@ -917,8 +917,8 @@ function placeTickerPop(cell) {
   if (!tkPop || tkPop.hidden || !cell?.isConnected) return;
   const r = cell.getBoundingClientRect();
   if (r.bottom < 50 || r.top > window.innerHeight) { hideTickerPop(); return; }
-  const W = tkPop.offsetWidth || Math.min(357, window.innerWidth - 16);
-  const H = tkPop.offsetHeight || 198;
+  const W = tkPop.offsetWidth || Math.min(476, window.innerWidth - 16);
+  const H = tkPop.offsetHeight || 264;
   let left = r.right + 10, top;
   if (left + W <= window.innerWidth - 8) {
     top = Math.max(58, Math.min(r.top + r.height / 2 - H / 2, window.innerHeight - H - 10));
