@@ -429,6 +429,11 @@ table.hm .hm-name { display: flex; box-sizing: border-box; width: calc(100% + 4p
 table.hm tbody tr:hover .hm-name,
 table.hm tbody tr:hover .hm-name .cnt,
 table.hm tbody tr:hover .hm-name .tw { background-color: #3d3d3d; color: #fff; }
+/* 同一列的熱力格也用黑框框起：只用 inset 陰影，不佔空間，所以不會讓熱力圖閃動或位移 */
+table.hm tbody tr:hover td.c { box-shadow: inset 0 2px 0 var(--ink), inset 0 -2px 0 var(--ink); }
+table.hm tbody tr:hover td.c.sel { box-shadow: inset 0 2px 0 var(--ink), inset 0 -2px 0 var(--ink), inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
+table.hm tbody tr:hover .nm + td.c { box-shadow: inset 0 2px 0 var(--ink), inset 0 -2px 0 var(--ink), inset 2px 0 0 var(--ink); }
+table.hm tbody tr:hover td.c:nth-last-child(2) { box-shadow: inset 0 2px 0 var(--ink), inset 0 -2px 0 var(--ink), inset -2px 0 0 var(--ink); }
 /* 游標所在日期的數值，顯示在卡片標題右邊（不蓋住折線圖）；空間不夠就換到標題下一行。
    換不換行由固定的寬度基準決定，不看內容，所以滑鼠移進移出時版面不會跳動 */
 figcaption:has(.cap-info) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 2px; }
