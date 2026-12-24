@@ -71,7 +71,7 @@ const writeCache = c => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Statistics 分頁要讀的欄位（依標題名稱）；程式裡用這裡的位置編號，例如 STATS 列的 [7] 一定是 DXY
 const STAT_COLS = ['', 'QQQ', 'SPY', 'IWM', 'RSP', 'MMFI', 'MMTH', 'DXY', 'GOLD', 'WTI',
-  '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD', 'MMTW'];
+  '10Y通膨預期', '實質利率', '2s10s', '高收益債利差', 'XLY/XLP', 'MMFD', 'MMTW', 'VIX'];
 let STATS = [], FINVIZ = [], RANGE = 126, CUM_FROM = (() => { try { return localStorage.getItem('stock-dashboard:cum-from') || null; } catch { return null; } })();  // CUM_FROM：累積漲跌自選起始日（null＝跟著頂部區間）  // 頂部區間：交易日數（1M=21、3M=63、6M=126、1Y=252）
 const charts = {};
 
@@ -336,7 +336,9 @@ function renderTimeCharts() {
   dual('c-hy2s10s', rows,
     { label: '高收益債利差', i: 13, title: '高收益債利差（%）', tick: v => fmt(v, 1) + '%', tip: v => fmt(v) + '%' },
     { label: '2s10s', i: 12, title: '2s10s（%）', tick: v => fmt(v, 2) + '%', tip: v => fmt(v) + '%' });
-  line('c-wti', rows, [{ label: 'WTI', data: col(rows, 9) }]);
+  dual('c-wti', rows,
+    { label: 'WTI', i: 9, title: 'WTI（$）', tick: v => '$' + fmt(v, 0), tip: v => '$' + fmt(v) },
+    { label: 'VIX', i: 17, title: 'VIX', tick: v => fmt(v, 0), tip: v => fmt(v) });
   lineWithQqq('c-infl', [
     { label: '10Y 通膨預期', data: col(rows, 10), color: '--s1' },
     { label: '實質利率', data: col(rows, 11), color: '--s2' },
